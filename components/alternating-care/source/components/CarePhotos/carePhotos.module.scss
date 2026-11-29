@@ -631,6 +631,20 @@
     &:hover {
       background: rgba(255, 255, 255, 0.1);
     }
+
+    &.lightboxDelete {
+      border-color: rgba(255, 120, 120, 0.5);
+      color: #ffb4b4;
+
+      &:hover {
+        background: rgba(255, 80, 80, 0.18);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+    }
   }
 }
 

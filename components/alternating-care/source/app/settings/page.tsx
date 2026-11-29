@@ -6,6 +6,7 @@ import PageContainer from '@components/PageContainer/PageContainer';
 import { useAppContext } from '@app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCareHandoffMode } from '@utils/useCareHandoffMode';
+import { CareMixSettings } from './CareMixSettings';
 import {
   Clock3,
   Download,
@@ -23,7 +24,7 @@ const handoffModes = ['simplified', 'half-day', 'hourly'] as const;
 
 export default function UserForm() {
   const { language } = useAppContext();
-  const { mode, setMode } = useCareHandoffMode();
+  const { mode, setMode, hour, setHour } = useCareHandoffMode();
   const isEnglish = language === 'en';
   const [isResetting, setIsResetting] = useState(false);
   const [resetCode, setResetCode] = useState('');
@@ -130,7 +131,22 @@ export default function UserForm() {
               );
             })}
           </div>
+
+          {mode === 'hourly' && (
+            <label className={styles.hourField}>
+              <span>
+                {isEnglish ? 'Handoff hour' : 'Godzina wymiany'}
+              </span>
+              <input
+                type='time'
+                value={hour}
+                onChange={(event) => setHour(event.target.value)}
+              />
+            </label>
+          )}
         </section>
+
+        <CareMixSettings isEnglish={isEnglish} />
 
         <section className={styles.card}>
           <div className={styles.cardHeader}>

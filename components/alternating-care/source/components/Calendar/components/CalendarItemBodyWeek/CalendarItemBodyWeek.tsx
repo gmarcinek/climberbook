@@ -13,6 +13,7 @@ import dayjs, { Dayjs } from 'dayjs';
 import { useMemo } from 'react';
 import { useCalenderContext } from '../../Calendar.context';
 import { useDayContainerBreakPointStyles } from '../../hooks/useDayContainerBreakPoint';
+import { mixedCareStripes } from '../../careStripes';
 import { CalendarItemStatusContainer } from '../CalendarItemStatusContainer/CalendarItemStatusContainer';
 import styles from './CalendarItemBodyWeek.module.scss';
 
@@ -36,6 +37,7 @@ export function CalendarItemBodyWeek(props: CalendarItemBodyWeekProps) {
     displayStrategy,
     selection,
     caregiverColors,
+    careMix,
   } = useCalenderContext();
 
   const { style } = useDayContainerBreakPointStyles(rowSize, containerWidth);
@@ -59,7 +61,13 @@ export function CalendarItemBodyWeek(props: CalendarItemBodyWeekProps) {
     (item) =>
       item.type === CalendarEventType.Alternating && item.date === day.date
   );
+  const mixedCare = mixedCareStripes(events, day.date, caregiverColors, {
+    showSelf: isAlternatingVisible,
+    showOther: isOtherCareVisible,
+    mix: careMix,
+  });
   const isAlternating =
+    !mixedCare &&
     isAlternatingVisible &&
     Boolean(
       careEvent &&
@@ -67,6 +75,7 @@ export function CalendarItemBodyWeek(props: CalendarItemBodyWeekProps) {
           careEvent.groupId.startsWith('CARE:self:'))
     );
   const caregiverCare =
+    !mixedCare &&
     isOtherCareVisible &&
     careEvent &&
     careEvent.groupId.startsWith('CARE:') &&
@@ -82,7 +91,7 @@ export function CalendarItemBodyWeek(props: CalendarItemBodyWeekProps) {
 
   // Care always wins over events; events only colour days without care.
   const eventColor =
-    isEventsVisible && !isAlternating && !caregiverCare
+    isEventsVisible && !isAlternating && !caregiverCare && !mixedCare
       ? event?.style?.background
       : undefined;
 
@@ -95,6 +104,7 @@ export function CalendarItemBodyWeek(props: CalendarItemBodyWeekProps) {
       displayStrategy === 'continous' && isFirstOfTheMonth,
     [styles.isAlternating]: isAlternating,
     [styles.isOtherCare]: Boolean(caregiverCare),
+    [styles.isMixedCare]: Boolean(mixedCare),
     [styles.isSelected]: isSelected,
   });
   const { dayName, dayNumber } = useMemo(() => {
@@ -160,6 +170,12 @@ export function CalendarItemBodyWeek(props: CalendarItemBodyWeekProps) {
         className={itemClasses}
         style={{
           ...itemStyle,
+          ...(mixedCare &&
+            ({
+                  '--care-mixed': mixedCare.background,
+                  '--care-mixed-text': mixedCare.color,
+                  '--care-mixed-shadow': mixedCare.shadow,
+                } as React.CSSProperties)),
         }}
       >
         <Stack gap={0} direction='horizontal'>

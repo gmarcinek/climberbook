@@ -13,6 +13,7 @@ import {
   wardAge,
 } from '@utils/careWards';
 import { cssZoom } from '@utils/cssZoom';
+import { useBreakpoints } from '@utils/useBreakpoints';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
 import {
@@ -22,12 +23,14 @@ import {
   Clock3,
   Copy,
   Download,
+  Eye,
   GraduationCap,
   Lock,
   MapPin,
   Pencil,
   Plus,
   Search,
+  Settings,
   Trash2,
   Upload,
   X,
@@ -55,6 +58,8 @@ interface LessonPlansProps {
   mode: Mode;
   onModeChange: (mode: Mode) => void;
   onSave: (ward: CareWard) => Promise<unknown>;
+  /** Page header slot that holds the plan settings menu on phones. */
+  headerActionsTarget?: HTMLElement | null;
 }
 
 type Mode = 'preview' | 'edit';
@@ -194,6 +199,7 @@ export function LessonPlans({
   mode,
   onModeChange,
   onSave,
+  headerActionsTarget,
 }: LessonPlansProps) {
   const children = useMemo(
     () => wards.filter((ward) => ward.kind === 'child' && ward.id),
@@ -213,6 +219,49 @@ export function LessonPlans({
     weekday: number;
     start: number;
   } | null>(null);
+  // Phones show one day at a time; null = today (or the first shown day).
+  const { isMobile } = useBreakpoints();
+  const [mobileWeekday, setMobileWeekday] = useState<number | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const settingsMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!settingsMenuRef.current?.contains(event.target as Node)) {
+        setIsSettingsOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [isSettingsOpen]);
+
+  // Phones: on today's plan scroll the "now" line near the top, so mostly
+  // what is still ahead is visible; other days start from the top.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isMobile) return;
+    const frame = window.requestAnimationFrame(() => {
+      const body = bodyRef.current;
+      if (!body) return;
+      const line = body.querySelector<HTMLElement>('[data-now-line="true"]');
+      if (!line) {
+        body.scrollTo({ top: 0 });
+        return;
+      }
+      const offset =
+        (line.getBoundingClientRect().top - body.getBoundingClientRect().top) /
+        cssZoom(body);
+      const stickyHeight =
+        body.querySelector<HTMLElement>('[data-sticky-toolbar="true"]')
+          ?.offsetHeight ?? 0;
+      body.scrollTo({
+        top: Math.max(0, body.scrollTop + offset - stickyHeight - 32),
+        behavior: 'smooth',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isMobile, mobileWeekday, selectedWard?.id, mode]);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(dayjs()), 60_000);
@@ -329,8 +378,19 @@ export function LessonPlans({
       : null;
   const visibleWeekdays = WEEKDAYS.filter(
     (day) =>
-      day <= 5 || showWeekend || (lessonsByDay.get(day)?.length ?? 0) > 0,
+      day <= 5 ||
+      showWeekend ||
+      (lessonsByDay.get(day)?.length ?? 0) > 0 ||
+      // Phones open on today, so today's tab is always there.
+      (isMobile && day === todayWeekday),
   );
+  const mobileDay =
+    mobileWeekday !== null && visibleWeekdays.includes(mobileWeekday)
+      ? mobileWeekday
+      : visibleWeekdays.includes(todayWeekday)
+        ? todayWeekday
+        : visibleWeekdays[0];
+  const shownWeekdays = isMobile ? [mobileDay] : visibleWeekdays;
   // The grid starts at 08:00 unless an earlier lesson needs more room.
   const earliestStart = Math.min(
     GRID_START,
@@ -668,7 +728,7 @@ export function LessonPlans({
 
   return (
     <div className={styles.lessonPlans}>
-      <div className={styles.body}>
+      <div className={styles.body} ref={bodyRef}>
         <section className={styles.widget}>
           <div className={classNames(styles.summarySection, styles.childSummary)}>
             <span className={styles.summaryAvatar} aria-hidden>
@@ -799,18 +859,168 @@ export function LessonPlans({
             >
               <Upload size={19} aria-hidden />
             </button>
-            <input
-              ref={importInputRef}
-              className={styles.planFileInput}
-              type="file"
-              accept=".json,application/json"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) void importPlan(file);
-              }}
-            />
           </div>
+          {isMobile &&
+            headerActionsTarget &&
+            createPortal(
+            <div className={styles.settingsMenu} ref={settingsMenuRef}>
+              <button
+                type="button"
+                className={styles.settingsTrigger}
+                aria-haspopup="menu"
+                aria-expanded={isSettingsOpen}
+                aria-label={isEnglish ? 'Plan settings' : 'Ustawienia planu'}
+                title={isEnglish ? 'Plan settings' : 'Ustawienia planu'}
+                onClick={() => setIsSettingsOpen((open) => !open)}
+              >
+                <Settings size={16} aria-hidden />
+              </button>
+              {isSettingsOpen && (
+                <div className={styles.settingsPanel} role="menu">
+                  {(isEditing || plan.lessons.length > 0) && (
+                    <>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={!isEditing}
+                        onClick={() => {
+                          onModeChange('preview');
+                          setIsSettingsOpen(false);
+                        }}
+                      >
+                        <Eye size={16} aria-hidden />
+                        {isEnglish ? 'Preview' : 'Podgląd'}
+                        {!isEditing && <Check size={15} aria-hidden />}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isEditing}
+                        onClick={() => {
+                          onModeChange('edit');
+                          setIsSettingsOpen(false);
+                        }}
+                      >
+                        <Pencil size={16} aria-hidden />
+                        {isEnglish ? 'Edit' : 'Edycja'}
+                        {isEditing && <Check size={15} aria-hidden />}
+                      </button>
+                      <span className={styles.settingsDivider} aria-hidden />
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsSettingsOpen(false);
+                      exportPlan();
+                    }}
+                  >
+                    <Download size={16} aria-hidden />
+                    {isEnglish ? 'Export plan' : 'Eksportuj plan'}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={isSaving}
+                    onClick={() => {
+                      setIsSettingsOpen(false);
+                      importInputRef.current?.click();
+                    }}
+                  >
+                    <Upload size={16} aria-hidden />
+                    {isEnglish ? 'Import plan' : 'Importuj plan'}
+                  </button>
+                  <span className={styles.settingsDivider} aria-hidden />
+                  <button
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={showWeekend}
+                    onClick={() => {
+                      setShowWeekend((current) => !current);
+                      setIsSettingsOpen(false);
+                    }}
+                  >
+                    <CalendarDays size={16} aria-hidden />
+                    {isEnglish ? 'Show weekends' : 'Pokaż weekendy'}
+                    {showWeekend && <Check size={15} aria-hidden />}
+                  </button>
+                </div>
+              )}
+            </div>,
+            headerActionsTarget,
+          )}
         </section>
+        <input
+          ref={importInputRef}
+          className={styles.planFileInput}
+          type="file"
+          accept=".json,application/json"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void importPlan(file);
+          }}
+        />
+
+        {(isEditing || plan.lessons.length > 0) && (
+          <div className={styles.planToolbar} data-sticky-toolbar="true">
+            {isMobile && (
+              <div
+                className={styles.dayTabs}
+                role="tablist"
+                aria-label={isEnglish ? 'Day' : 'Dzień'}
+              >
+                {visibleWeekdays.map((weekday) => (
+                  <button
+                    key={weekday}
+                    type="button"
+                    role="tab"
+                    aria-selected={weekday === mobileDay}
+                    data-today={weekday === todayWeekday}
+                    title={weekdayName(weekday, isEnglish)}
+                    onClick={() => setMobileWeekday(weekday)}
+                  >
+                    {weekdayName(weekday, isEnglish, 'short').replace('.', '')}
+                  </button>
+                ))}
+              </div>
+            )}
+            {!isMobile && (isEditing || plan.lessons.length > 0) && (
+            <div
+              className={styles.modeSwitch}
+              role="radiogroup"
+              aria-label={isEnglish ? 'Mode' : 'Tryb'}
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!isEditing}
+                aria-label={isEnglish ? 'Preview' : 'Podgląd'}
+                title={isEnglish ? 'Preview' : 'Podgląd'}
+                onClick={() => onModeChange('preview')}
+              >
+                <Eye size={15} aria-hidden />
+                <span className={styles.modeLabel}>
+                  {isEnglish ? 'Preview' : 'Podgląd'}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isEditing}
+                aria-label={isEnglish ? 'Edit' : 'Edycja'}
+                title={isEnglish ? 'Edit' : 'Edycja'}
+                onClick={() => onModeChange('edit')}
+              >
+                <Pencil size={15} aria-hidden />
+                <span className={styles.modeLabel}>
+                  {isEnglish ? 'Edit' : 'Edycja'}
+                </span>
+              </button>
+            </div>
+            )}
+          </div>
+        )}
 
         {!isEditing && plan.lessons.length === 0 ? (
           <div className={styles.empty}>
@@ -831,14 +1041,14 @@ export function LessonPlans({
             className={styles.timetable}
             style={
               {
-                '--lesson-columns': visibleWeekdays
+                '--lesson-columns': shownWeekdays
                   .map((weekday) =>
                     !isEditing && weekday === todayWeekday
                       ? 'minmax(180px, 1.5fr)'
                       : 'minmax(180px, 1fr)',
                   )
                   .join(' '),
-                '--lesson-columns-compact': visibleWeekdays
+                '--lesson-columns-compact': shownWeekdays
                   .map((weekday) =>
                     !isEditing && weekday === todayWeekday
                       ? 'minmax(150px, 1.5fr)'
@@ -849,7 +1059,7 @@ export function LessonPlans({
             }
           >
             <span className={styles.axisCorner} aria-hidden />
-            {visibleWeekdays.map((weekday) => {
+            {shownWeekdays.map((weekday) => {
               const dayLessons = lessonsByDay.get(weekday) ?? [];
               const isToday = weekday === todayWeekday;
               const previousDay = weekday === 1 ? null : weekday - 1;
@@ -921,11 +1131,14 @@ export function LessonPlans({
                 </span>
               ))}
             </div>
-            {visibleWeekdays.map((weekday) => {
+            {shownWeekdays.map((weekday) => {
               const dayLessons = lessonsByDay.get(weekday) ?? [];
               const lanes = layoutLessons(dayLessons);
               const isPaddedTrack =
                 weekday === todayWeekday && !isEditing;
+              // Phones: a narrow left gutter holds the vertical hour labels.
+              const insetLeft = isMobile ? 18 : isPaddedTrack ? 16 : 2;
+              const insetRight = isMobile ? 2 : isPaddedTrack ? 16 : 2;
               return (
                 <ol
                   key={`track-${weekday}`}
@@ -994,7 +1207,20 @@ export function LessonPlans({
                     isEditing ? () => setHoverBlock(null) : undefined
                   }
                 >
-                  {nowMinute >= gridStart && nowMinute <= gridEnd && (
+                  {isMobile &&
+                    gridHours.map((hour) => (
+                      <li
+                        key={`hour-${hour}`}
+                        className={styles.hourOverlay}
+                        style={{ top: (hour * 60 - gridStart) * PX_PER_MINUTE }}
+                        aria-hidden
+                      >
+                        {String(hour).padStart(2, '0')}:00
+                      </li>
+                    ))}
+                  {nowMinute >= gridStart &&
+                    nowMinute <= gridEnd &&
+                    (!isMobile || weekday === todayWeekday) && (
                     <li
                       className={classNames(styles.currentTimeLine, {
                         [styles.todayTimeLine]: weekday === todayWeekday,
@@ -1002,6 +1228,7 @@ export function LessonPlans({
                       style={{
                         top: (nowMinute - gridStart) * PX_PER_MINUTE,
                       }}
+                      data-now-line="true"
                       aria-hidden
                     />
                   )}
@@ -1037,10 +1264,10 @@ export function LessonPlans({
                           top: (lesson.start - gridStart) * PX_PER_MINUTE,
                           height,
                           left: `calc(${(lane.lane / lane.columns) * 100}% + ${
-                            isPaddedTrack ? 16 : 2
+                            insetLeft
                           }px)`,
                           width: `calc(${100 / lane.columns}% - ${
-                            isPaddedTrack ? 32 : 4
+                            insetLeft + insetRight
                           }px)`,
                         }}
                       >
@@ -1054,8 +1281,8 @@ export function LessonPlans({
 
             {isEditing && (
               <>
-                <span aria-hidden />
-                {visibleWeekdays.map((weekday) => (
+                <span className={styles.axisSpacer} aria-hidden />
+                {shownWeekdays.map((weekday) => (
                   <button
                     key={`add-${weekday}`}
                     type="button"

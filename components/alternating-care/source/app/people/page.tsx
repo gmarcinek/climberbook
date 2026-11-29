@@ -49,7 +49,6 @@ import peopleStyles from './people.module.scss';
 const PREVIEW_MONTH_MIN_WIDTH = 360;
 const PREVIEW_MONTH_GAP = 16;
 const PREVIEW_MONTH_MAX_COLUMNS = 5;
-const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const WARD_KIND_ICONS: Record<WardKind, LucideIcon> = {
   child: Baby,
@@ -262,14 +261,6 @@ export default function PeoplePage() {
       setAvatarError(isEnglish ? 'Choose an image file.' : 'Wybierz plik obrazu.');
       return;
     }
-    if (file.size > MAX_AVATAR_BYTES) {
-      setAvatarError(
-        isEnglish
-          ? 'The image must be smaller than 5 MB.'
-          : 'Obraz musi być mniejszy niż 5 MB.'
-      );
-      return;
-    }
 
     let avatarData: string;
     try {
@@ -396,6 +387,38 @@ export default function PeoplePage() {
         ? undefined
         : caregiver.subjectId,
     });
+
+  const [nameDraft, setNameDraft] = useState<{
+    subjectId: string;
+    value: string;
+  } | null>(null);
+
+  const renameCaregiver = async (caregiver: Caregiver, value: string) => {
+    setNameDraft(null);
+    const name = value.trim();
+    if (!name || name === caregiver.name) return;
+    try {
+      // Colour is left out so the rename never touches saved colours.
+      const saved = await saveCaregiver({
+        id: caregiver.id,
+        subjectId: caregiver.subjectId,
+        name,
+        role: caregiver.role,
+        linkedUserId: caregiver.linkedUserId,
+      });
+      if (
+        hasOtherParent &&
+        caregiver.subjectId === otherParentSubject
+      ) {
+        markOtherParent(saved);
+      }
+      await queryClient.invalidateQueries({ queryKey: CARE_COLORS_QUERY_KEY });
+    } catch (error) {
+      setCaregiverError(
+        error instanceof Error ? error.message : 'Nie udało się zmienić nazwy.'
+      );
+    }
+  };
 
   // Colours are kept per theme; drafts belong to the active theme.
   const careColorOf = (caregiver: Caregiver) =>
@@ -743,7 +766,50 @@ export default function PeoplePage() {
                   )}
                 </span>
                 <div>
-                  <strong>{caregiver.name}</strong>
+                  {nameDraft?.subjectId === caregiver.subjectId ? (
+                    <input
+                      className={peopleStyles.caregiverNameInput}
+                      value={nameDraft.value}
+                      maxLength={120}
+                      autoFocus
+                      aria-label={isEnglish ? 'Name' : 'Nazwa'}
+                      onChange={(event) =>
+                        setNameDraft({
+                          subjectId: caregiver.subjectId,
+                          value: event.target.value,
+                        })
+                      }
+                      onBlur={(event) =>
+                        void renameCaregiver(caregiver, event.target.value)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') event.currentTarget.blur();
+                        if (event.key === 'Escape') setNameDraft(null);
+                      }}
+                    />
+                  ) : (
+                    <span className={peopleStyles.caregiverName}>
+                      <strong>{caregiver.name}</strong>
+                      <button
+                        type='button'
+                        className={peopleStyles.caregiverNameEdit}
+                        aria-label={
+                          isEnglish
+                            ? `Rename ${caregiver.name}`
+                            : `Zmień nazwę: ${caregiver.name}`
+                        }
+                        title={isEnglish ? 'Rename' : 'Zmień nazwę'}
+                        onClick={() =>
+                          setNameDraft({
+                            subjectId: caregiver.subjectId,
+                            value: caregiver.name,
+                          })
+                        }
+                      >
+                        <Pencil size={13} aria-hidden />
+                      </button>
+                    </span>
+                  )}
                   <small>
                     {caregiver.subjectId === `self:${user.id}`
                       ? isEnglish

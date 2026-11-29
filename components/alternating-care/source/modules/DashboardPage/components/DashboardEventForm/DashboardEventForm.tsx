@@ -22,9 +22,7 @@ import {
 import { BsTags } from 'react-icons/bs';
 import {
   MdOutlineNotes,
-  MdPayments,
   MdOutlineSchedule,
-  MdOutlineTitle,
   MdOutlineVisibility,
 } from 'react-icons/md';
 import CalendarEventAvatar from '@components/Calendar/components/CalendarEventAvatar/CalendarEventAvatar';
@@ -42,7 +40,7 @@ import { useDashboardEventFormAnimations } from './useDashboardEventFormAnimatio
 interface DashboardEventFormProps {
   selection: string[];
   setSelection: Dispatch<SetStateAction<Set<string>>>;
-  onSuccess: (events?: CalendarEvent[]) => void;
+  onSuccess: (events?: CalendarEvent[]) => void | Promise<void>;
   setIsMultiSelectionMode: (value: boolean) => void;
   initialEvent?: CalendarEvent;
   initialType?: CalendarEventType;
@@ -60,6 +58,8 @@ interface DashboardEventFormProps {
   rangeEndDate?: string;
   afterActions?: ReactNode;
   afterFields?: ReactNode;
+  /** Rendered in the main column, above the visibility section. */
+  beforeVisibility?: ReactNode;
   hideCancel?: boolean;
   footerActions?: ReactNode;
   hideSelectionSummary?: boolean;
@@ -71,6 +71,8 @@ interface DashboardEventFormProps {
     setEndTime: (value: string) => void;
   }) => ReactNode;
   twoColumn?: boolean;
+  /** Extra validation before saving; returning false cancels it. */
+  beforeSubmit?: () => boolean;
 }
 
 export const DashboardEventForm = (props: DashboardEventFormProps) => {
@@ -95,11 +97,13 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
     rangeEndDate,
     afterActions,
     afterFields,
+    beforeVisibility,
     renderRangeFields,
     hideCancel = false,
     footerActions,
     hideSelectionSummary = false,
     twoColumn = false,
+    beforeSubmit,
   } = props;
   const { language } = useAppContext();
   const i18n = dashboardEventFormI18n[language];
@@ -130,8 +134,6 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
     setBackgroundColor,
     setDescription,
     setName,
-    amount,
-    setAmount,
     setTextColor,
     setType,
     isAllDay,
@@ -154,6 +156,7 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
     redirectAfterSave,
     rangeStartDate,
     rangeEndDate,
+    beforeSubmit,
   });
 
   useEffect(() => {
@@ -292,7 +295,7 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
             className={styles.actionButton}
             radius='sm'
             variant='solid'
-            color='danger'
+            color='success'
           >
             <EventAvailableIcon />
             {formPutEventMutation.isPending
@@ -310,44 +313,22 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                 <div className={classNames(styles.formColumn, styles.formColumnMain)}>
                 <div className={classNames(styles.formGroup, styles.groupTitle)}>
                 <Stack direction='horizontal'>
-                  <MdOutlineTitle size={24} />
-                  <h3>{i18n.eventName}</h3>
+                  <MdOutlineNotes size={24} />
+                  <h3>{i18n.eventNameAndDescription}</h3>
                 </Stack>
                 <Input
                   type='text'
                   aria-label={i18n.eventName}
+                  placeholder={i18n.eventNamePlaceholder}
                   value={name}
                   radius='sm'
                   variant='bordered'
                   size='lg'
                   onValueChange={setName}
                 />
-                {type === CalendarEventType.Expense && (
-                  <>
-                    <Stack direction='horizontal'>
-                      <MdPayments size={24} />
-                      <h3>{language === 'pl' ? 'Kwota (zł)' : 'Amount (PLN)'}</h3>
-                    </Stack>
-                    <Input
-                      type='text'
-                      inputMode='decimal'
-                      aria-label={language === 'pl' ? 'Kwota' : 'Amount'}
-                      placeholder='0,00'
-                      value={amount}
-                      radius='sm'
-                      variant='bordered'
-                      size='lg'
-                      endContent={<span className='text-small'>zł</span>}
-                      onValueChange={setAmount}
-                    />
-                  </>
-                )}
-                <Stack direction='horizontal'>
-                  <MdOutlineNotes size={24} />
-                  <h3>{i18n.eventDescription}</h3>
-                </Stack>
                 <Textarea
                   aria-label={i18n.eventDescription}
+                  placeholder={i18n.eventDescriptionPlaceholder}
                   value={description}
                   radius='sm'
                   variant='bordered'
@@ -356,6 +337,11 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                   onValueChange={setDescription}
                 />
                 </div>
+                {beforeVisibility && (
+                  <div className={classNames(styles.formGroup, styles.groupExtras)}>
+                    {beforeVisibility}
+                  </div>
+                )}
                 <div className={classNames(styles.formGroup, styles.groupVisibility)}>
                 <Divider className='my-2' />
                 <Stack direction='horizontal'>
@@ -534,6 +520,7 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
               </>
             )}
           </Stack>
+          {isNote && beforeVisibility}
           {afterFields}
         </Stack>
         {confirmBeforeSave && isConfirming && (

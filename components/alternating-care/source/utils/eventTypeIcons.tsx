@@ -8,16 +8,21 @@ import {
   MdBeachAccess,
   MdCake,
   MdCelebration,
+  MdDirectionsWalk,
+  MdExtension,
   MdLocalCafe,
   MdLocalHospital,
   MdLocalMovies,
   MdMenuBook,
+  MdNightlife,
+  MdOutlineTaskAlt,
   MdPayments,
   MdPhone,
   MdRestaurant,
   MdSchool,
   MdShoppingCart,
   MdSportsSoccer,
+  MdTheaterComedy,
   MdWork,
 } from 'react-icons/md';
 
@@ -38,7 +43,12 @@ const EVENT_TYPE_ICONS: Partial<Record<CalendarEventType, IconType>> = {
   [CalendarEventType.Tutoring]: MdMenuBook,
   [CalendarEventType.Work]: MdWork,
   [CalendarEventType.Phone]: MdPhone,
+  [CalendarEventType.Party]: MdNightlife,
+  [CalendarEventType.Culture]: MdTheaterComedy,
+  [CalendarEventType.Outing]: MdDirectionsWalk,
+  [CalendarEventType.Extracurricular]: MdExtension,
   [CalendarEventType.Expense]: MdPayments,
+  [CalendarEventType.Todo]: MdOutlineTaskAlt,
 };
 
 export const getEventTypeIcon = (type?: CalendarEventType): IconType =>

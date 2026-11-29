@@ -10,14 +10,17 @@ type MonthsRaw = Record<string, CalendarMonthRawType>;
 
 export const dateFormat = 'YYYY-MM-DD';
 
-export const DESKTOP_CALENDAR_MIN_MONTHS = 12;
+// Default range when the URL has no end date; the dashboard grid then trims
+// it to the months that fit its viewport (at most the max).
+export const DESKTOP_CALENDAR_DEFAULT_MONTHS = 12;
+export const DESKTOP_CALENDAR_MIN_MONTHS = 1;
 export const DESKTOP_CALENDAR_MAX_MONTHS = 15;
 
 export const normalizeCalendarRange = (startDate?: string, endDate?: string) => {
   const start = dayjs(startDate ?? dayjs()).startOf('month');
   const requestedMonths = endDate
     ? dayjs(endDate).endOf('month').diff(start, 'month') + 1
-    : DESKTOP_CALENDAR_MIN_MONTHS;
+    : DESKTOP_CALENDAR_DEFAULT_MONTHS;
   const monthCount = Math.min(
     DESKTOP_CALENDAR_MAX_MONTHS,
     Math.max(DESKTOP_CALENDAR_MIN_MONTHS, requestedMonths)

@@ -4,7 +4,11 @@ import { useIsFetching } from '@tanstack/react-query';
 import styles from './CareEventsLoadingOverlay.module.scss';
 
 export function CareEventsLoadingOverlay() {
-  const activeQueries = useIsFetching({ queryKey: ['careEvents'] });
+  // Only first loads (no cached data yet); background refreshes stay silent.
+  const activeQueries = useIsFetching({
+    queryKey: ['careEvents'],
+    predicate: (query) => query.state.status === 'pending',
+  });
 
   if (activeQueries === 0) return null;
 

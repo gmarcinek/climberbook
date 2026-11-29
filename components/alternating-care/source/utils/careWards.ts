@@ -197,6 +197,9 @@ export type CareWard = {
   note?: string | null;
   birthDate?: string | null;
   lessonPlan?: LessonPlan;
+  /** First and last day with care (own or shared); null when none planned. */
+  careStart?: string | null;
+  careEnd?: string | null;
 };
 
 export const EMPTY_LESSON_PLAN: LessonPlan = { lessons: [] };

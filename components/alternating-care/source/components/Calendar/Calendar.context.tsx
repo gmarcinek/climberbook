@@ -1,5 +1,6 @@
 import { CalendarEvent } from '@api/db/types';
 import type { CaregiverColors } from '@utils/caregiverColors';
+import type { CareMixStyle } from '@utils/useCareMixMode';
 import { createContext, MouseEvent, PointerEvent, useContext } from 'react';
 import { CalendarDayType } from './Calendar.types';
 
@@ -38,6 +39,7 @@ export interface CalenderContextData {
   isDayDimmed?: (date: string) => boolean;
   isDayMarked?: (date: string) => boolean;
   caregiverColors?: CaregiverColors;
+  careMix?: CareMixStyle;
 }
 
 export const CalenderContext = createContext<CalenderContextData>({

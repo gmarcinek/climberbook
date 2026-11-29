@@ -5,6 +5,7 @@ import type { PropsWithChildren } from "react";
 import { ToastContainer } from "react-toastify";
 import AppRoot from "@/components/alternating-care/source/app/AppRoot";
 import QueryClientContext from "@/components/alternating-care/source/app/QueryClientContext";
+import { CareLiveUpdates } from "@/components/alternating-care/source/components/CareLiveUpdates/CareLiveUpdates";
 import { ThemeRoot } from "@/components/alternating-care/source/app/ThemeRoot";
 import { requireAuthenticatedUser } from "@/lib/server/require-auth";
 import { getPlatformUserById } from "@/lib/server/platform-user";
@@ -30,6 +31,7 @@ export default async function AlternatingCareLayout({
                 : undefined
             }
           >
+            <CareLiveUpdates />
             <div>{children}</div>
             <ToastContainer
               position="top-right"

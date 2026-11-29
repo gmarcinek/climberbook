@@ -25,18 +25,54 @@ import { sortByProximity, toEventOptions } from './PhotoUploadDialog';
 import { eventsOnDate } from './eventOptions';
 import { EventPicker } from './EventPicker';
 import type { PhotoEventOption } from './PhotoUploadDialog';
+import { ExpenseListEditor } from '@components/Expenses/ExpenseListEditor';
+import {
+  CARE_EXPENSES_QUERY_KEY,
+  ExpenseDraft,
+  expensePayloads,
+  listCareExpenses,
+  syncCareExpenses,
+  toExpenseDraft,
+  validateExpenseDrafts,
+} from '@utils/careExpenses';
 import styles from './carePhotos.module.scss';
 
 const NEARBY_DAYS = 90;
 
-type PhotoDraft = Pick<CarePhoto, 'description' | 'takenDate' | 'groupId' | 'category'>;
+type PhotoDraft = Pick<CarePhoto, 'description' | 'takenDate' | 'groupId' | 'category'> & {
+  /** Edited expense list; undefined while untouched. */
+  expenses?: ExpenseDraft[];
+};
+
+const photoChanges = ({ expenses: _expenses, ...changes }: PhotoDraft) => changes;
+
+// Saves the photo's expenses when they were edited or the photo moved to another event.
+async function savePhotoExpenses(photo: CarePhoto, draft: PhotoDraft, isEnglish: boolean) {
+  if (draft.expenses) {
+    const error = validateExpenseDrafts(draft.expenses, isEnglish);
+    if (error) throw new Error(error);
+  }
+  if (!draft.expenses && draft.groupId === photo.groupId) return;
+  const drafts =
+    draft.expenses ??
+    (await listCareExpenses({ photoId: photo.id })).map((expense) =>
+      toExpenseDraft(expense, draft.takenDate),
+    );
+  if (!draft.expenses && drafts.length === 0) return;
+  await syncCareExpenses(
+    { photoId: photo.id },
+    expensePayloads(drafts, { groupId: draft.groupId, fallbackDate: draft.takenDate }),
+  );
+}
 
 const PhotoFields = ({
+  photoId,
   draft,
   takenAt,
   onChange,
   eventOptions,
 }: {
+  photoId: string;
   draft: PhotoDraft;
   /** EXIF capture time; used to prefill the time of an event created from the photo. */
   takenAt?: number | null;
@@ -91,6 +127,13 @@ const PhotoFields = ({
     !draft.groupId && dismissedFor !== draft.takenDate
       ? eventsOnDate(options, draft.takenDate).slice(0, 3)
       : [];
+  const expensesQuery = useQuery({
+    queryKey: [...CARE_EXPENSES_QUERY_KEY, 'photo', photoId],
+    queryFn: () => listCareExpenses({ photoId }),
+  });
+  const expenses =
+    draft.expenses ??
+    (expensesQuery.data ?? []).map((expense) => toExpenseDraft(expense, draft.takenDate));
   return (
     <div className={styles.photoFields}>
       <div className={styles.fieldRow}>
@@ -198,6 +241,14 @@ const PhotoFields = ({
         language={language}
         onChange={(category) => onChange({ ...draft, category })}
       />
+      {expensesQuery.isSuccess && (
+        <ExpenseListEditor
+          value={expenses}
+          onChange={(next) => onChange({ ...draft, expenses: next })}
+          defaultDate={draft.takenDate}
+          hasEvent={Boolean(draft.groupId)}
+        />
+      )}
     </div>
   );
 };
@@ -249,6 +300,7 @@ export const PhotoWaitingRoom = ({
     queryClient.setQueryData<CarePhoto[]>(pendingKey, (current) =>
       current?.filter((photo) => !handledIds.includes(photo.id)),
     );
+    void queryClient.invalidateQueries({ queryKey: CARE_EXPENSES_QUERY_KEY });
     return queryClient.invalidateQueries({ queryKey: CARE_PHOTOS_QUERY_KEY });
   };
   const fail = (cause: unknown) =>
@@ -257,10 +309,9 @@ export const PhotoWaitingRoom = ({
   const confirm = async (photo: CarePhoto) => {
     setBusyId(photo.id);
     try {
-      await updateCarePhoto(photo.id, {
-        ...(drafts[photo.id] ?? draftOf(photo)),
-        status: 'confirmed',
-      });
+      const draft = drafts[photo.id] ?? draftOf(photo);
+      await savePhotoExpenses(photo, draft, isEnglish);
+      await updateCarePhoto(photo.id, { ...photoChanges(draft), status: 'confirmed' });
       await refresh([photo.id]);
     } catch (cause) {
       fail(cause);
@@ -274,7 +325,9 @@ export const PhotoWaitingRoom = ({
     try {
       for (const photo of pending) {
         const draft = drafts[photo.id];
-        if (draft) await updateCarePhoto(photo.id, draft);
+        if (!draft) continue;
+        await savePhotoExpenses(photo, draft, isEnglish);
+        await updateCarePhoto(photo.id, photoChanges(draft));
       }
       await confirmCarePhotos(pending.map((photo) => photo.id));
       await refresh(pending.map((photo) => photo.id));
@@ -341,6 +394,7 @@ export const PhotoWaitingRoom = ({
             </button>
             <PhotoMetaList photo={photo} />
             <PhotoFields
+              photoId={photo.id}
               draft={drafts[photo.id] ?? draftOf(photo)}
               takenAt={photo.takenAt}
               eventOptions={eventOptions}
@@ -403,6 +457,7 @@ export const PhotoEditDialog = ({
     try {
       await action();
       await queryClient.invalidateQueries({ queryKey: CARE_PHOTOS_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: CARE_EXPENSES_QUERY_KEY });
       onClose();
     } catch (cause) {
       toast(cause instanceof Error ? cause.message : String(cause), { type: 'error' });
@@ -430,6 +485,7 @@ export const PhotoEditDialog = ({
         <img className={styles.photoLarge} src={carePhotoUrl(photo.id)} alt={photo.description} />
         <PhotoMetaList photo={photo} />
         <PhotoFields
+          photoId={photo.id}
           draft={draft}
           takenAt={photo.takenAt}
           onChange={setDraft}
@@ -453,7 +509,12 @@ export const PhotoEditDialog = ({
             type='button'
             className={styles.primaryButton}
             disabled={isBusy}
-            onClick={() => void run(() => updateCarePhoto(photo.id, draft))}
+            onClick={() =>
+              void run(async () => {
+                await savePhotoExpenses(photo, draft, isEnglish);
+                await updateCarePhoto(photo.id, photoChanges(draft));
+              })
+            }
           >
             <Check size={15} aria-hidden />
             {isEnglish ? 'Save' : 'Zapisz'}

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getExperimentalActorId } from '@/lib/server/experimental-actor';
-import { queryPostgres } from '@/lib/server/postgres';
+import { splitSharedCareToWards } from '@/lib/server/care-event-range-repository';
+import { queryPostgres, withPostgresTransaction } from '@/lib/server/postgres';
 import {
   isWardKind,
   normalizeBirthDate,
@@ -16,12 +17,27 @@ type WardRow = {
   note: string | null;
   birth_date: string | null;
   lesson_plan: unknown;
+  care_start?: string | null;
+  care_end?: string | null;
 };
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const WARD_COLUMNS = `id, name, kind, note, to_char(birth_date, 'YYYY-MM-DD') as birth_date, lesson_plan`;
+
+// Care ranges that apply to the ward of the outer `care_wards` row: its own
+// (`CARE:<subject>~<ward>`) and shared ones.
+const WARD_CARE_FILTER = `
+  r.owner_user_id = care_wards.owner_user_id
+  and (
+    r.group_id = 'ALTERNATING'
+    or r.group_id like 'CARE:%~' || care_wards.id::text
+    or (r.group_id like 'CARE:%' and position('~' in r.group_id) = 0)
+  )
+`;
+
+class WardNotFoundError extends Error {}
 
 const toWard = (row: WardRow) => ({
   id: row.id,
@@ -30,6 +46,10 @@ const toWard = (row: WardRow) => ({
   note: row.note,
   birthDate: row.birth_date,
   lessonPlan: normalizeLessonPlan(row.lesson_plan) ?? { lessons: [] },
+  ...(row.care_start !== undefined && {
+    careStart: row.care_start,
+    careEnd: row.care_end ?? null,
+  }),
 });
 
 export async function GET(request: Request) {
@@ -38,7 +58,17 @@ export async function GET(request: Request) {
 
   const result = await queryPostgres<WardRow>(
     `
-      select ${WARD_COLUMNS}
+      select ${WARD_COLUMNS},
+        (
+          select to_char(min(r.start_date), 'YYYY-MM-DD')
+          from care_event_ranges r
+          where ${WARD_CARE_FILTER}
+        ) as care_start,
+        (
+          select to_char(max(r.end_date) - 1, 'YYYY-MM-DD')
+          from care_event_ranges r
+          where ${WARD_CARE_FILTER}
+        ) as care_end
       from care_wards
       where owner_user_id = $1
       order by created_at, name
@@ -98,7 +128,22 @@ export async function PUT(request: Request) {
     );
   }
 
-  const result = await queryPostgres<WardRow>(
+  const wardId = body.id || randomUUID();
+  const result = await withPostgresTransaction(async (client) => {
+    const existing = await client.query<{ id: string }>(
+      'select id from care_wards where owner_user_id = $1',
+      [actorId]
+    );
+    const isNewWard = !existing.rows.some((row) => row.id === wardId);
+    // A new ward starts with empty care instead of inheriting shared care.
+    if (isNewWard) {
+      await splitSharedCareToWards(
+        client,
+        actorId,
+        existing.rows.map((row) => row.id)
+      );
+    }
+    const saved = await client.query<WardRow>(
     `
       insert into care_wards (id, owner_user_id, name, kind, note, birth_date, lesson_plan)
       values ($1, $2, $3, $4, $5, $6::date, coalesce($7::jsonb, '{}'::jsonb))
@@ -114,7 +159,7 @@ export async function PUT(request: Request) {
       returning ${WARD_COLUMNS}
     `,
     [
-      body.id || randomUUID(),
+      wardId,
       actorId,
       name,
       body.kind,
@@ -124,8 +169,15 @@ export async function PUT(request: Request) {
       hasBirthDate,
       hasLessonPlan,
     ]
-  );
-  const saved = result.rows[0];
+    );
+    // Unknown or foreign id: roll back, including the care split.
+    if (!saved.rows[0]) throw new WardNotFoundError();
+    return saved.rows[0];
+  }).catch((error) => {
+    if (error instanceof WardNotFoundError) return null;
+    throw error;
+  });
+  const saved = result;
   if (!saved) {
     return Response.json(
       { error: 'Nie znaleziono podopiecznego.' },
@@ -149,6 +201,11 @@ export async function DELETE(request: Request) {
 
   await queryPostgres(
     'delete from care_wards where owner_user_id = $1 and id = $2',
+    [actorId, id]
+  );
+  // Care planned only for this ward goes with it.
+  await queryPostgres(
+    `delete from care_event_ranges where owner_user_id = $1 and group_id like 'CARE:%~' || $2`,
     [actorId, id]
   );
   await queryPostgres(

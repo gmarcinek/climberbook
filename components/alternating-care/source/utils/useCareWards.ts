@@ -47,7 +47,9 @@ export function useCareWards() {
     }
     const saved = data.ward;
     setWards((current) =>
-      current.map((item) => (item.id === saved.id ? saved : item))
+      current.map((item) =>
+        item.id === saved.id ? { ...item, ...saved } : item
+      )
     );
     return saved;
   }, []);

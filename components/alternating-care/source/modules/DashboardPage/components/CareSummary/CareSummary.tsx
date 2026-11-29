@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useCareHandoffMode } from '@utils/useCareHandoffMode';
 import { useCareAvatars } from '@utils/useCareAvatars';
+import { careSubjectOf } from '@utils/careGroups';
 import { otherParentSubjectId, useOtherParent } from '@utils/useOtherParent';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronLeft } from 'lucide-react';
@@ -120,9 +121,7 @@ export const CareSummary = ({
         .filter((event) => event.type === CalendarEventType.Alternating)
         .map((event) => [
           event.date,
-          event.groupId.startsWith('CARE:')
-            ? event.groupId.slice(5)
-            : ownSubject,
+          careSubjectOf(event.groupId, ownSubject),
         ])
     );
     if (subjectsByDate.size === 0) return null;

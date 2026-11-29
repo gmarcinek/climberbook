@@ -18,6 +18,10 @@ export const EVENT_TYPE_COLORS: Partial<Record<CalendarEventType, string>> = {
   [CalendarEventType.Tutoring]: '#5E35B1',
   [CalendarEventType.Work]: '#455A64',
   [CalendarEventType.Phone]: '#0277BD',
+  [CalendarEventType.Party]: '#F4511E',
+  [CalendarEventType.Culture]: '#6A1B9A',
+  [CalendarEventType.Outing]: '#7CB342',
+  [CalendarEventType.Extracurricular]: '#AFB42B',
   [CalendarEventType.Expense]: '#2E7D32',
 };
 

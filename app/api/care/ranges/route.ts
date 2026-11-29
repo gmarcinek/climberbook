@@ -5,6 +5,10 @@ import {
   listCareEvents,
 } from "@/lib/server/care-event-range-repository";
 import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import {
+  publishCareEventsChanged,
+  publishCareUpdate,
+} from "@/lib/server/care-updates";
 
 export const runtime = "nodejs";
 
@@ -51,15 +55,12 @@ export async function POST(request: Request) {
   const actorId = await getExperimentalActorId(request);
   if (typeof actorId !== "string") return actorId;
   try {
-    return Response.json(
-      {
-        events: await createCareEventsFromProjection(
-          actorId,
-          await request.json(),
-        ),
-      },
-      { status: 201 },
-    );
+    const payload = (await request.json()) as {
+      events?: Array<{ date?: string }>;
+    };
+    const events = await createCareEventsFromProjection(actorId, payload);
+    publishCareEventsChanged(actorId, payload?.events);
+    return Response.json({ events }, { status: 201 });
   } catch (error) {
     return errorResponse(error);
   }
@@ -79,6 +80,7 @@ export async function DELETE(request: Request) {
   }
   try {
     await deleteProjectedCareEvent(actorId, id, date);
+    publishCareUpdate(actorId, { kind: "events", start: date, end: date });
     return Response.json({ events: await listCareEvents(actorId) });
   } catch (error) {
     return errorResponse(error);

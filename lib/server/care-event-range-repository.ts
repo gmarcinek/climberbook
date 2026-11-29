@@ -1,5 +1,11 @@
 import type { CalendarEvent } from "@/components/alternating-care/source/api/db/types";
+import {
+  careGroupId,
+  careSubjectOf,
+  parseCareGroup,
+} from "@/components/alternating-care/source/utils/careGroups";
 import { randomUUID } from "node:crypto";
+import { deleteExpensesOfRemovedGroup } from "@/lib/server/care-expenses-repository";
 import { queryPostgres, withPostgresTransaction } from "@/lib/server/postgres";
 import type { PoolClient } from "pg";
 
@@ -116,13 +122,6 @@ function normalizeEvents(input: unknown) {
               typeof styleValue.completed === "boolean"
                 ? styleValue.completed
                 : undefined,
-            amount:
-              typeof styleValue.amount === "number" &&
-              Number.isFinite(styleValue.amount) &&
-              styleValue.amount >= 0 &&
-              styleValue.amount < 1_000_000_000
-                ? Math.round(styleValue.amount * 100) / 100
-                : undefined,
           }
         : undefined;
 
@@ -179,6 +178,15 @@ function projectRow(row: CareRangeRow): CalendarEvent[] {
   return events;
 }
 
+// Order-independent style comparison key (jsonb reorders object keys).
+function styleKey(style: CalendarEvent["style"] | null | undefined) {
+  if (!style) return "null";
+  const entries = Object.entries(style)
+    .filter(([, value]) => value !== undefined && value !== null)
+    .sort(([left], [right]) => left.localeCompare(right));
+  return entries.length ? JSON.stringify(entries) : "null";
+}
+
 function rowsForEvents(events: StoredEvent[]) {
   const uniqueEvents = new Map<string, StoredEvent>();
   for (const event of events) {
@@ -202,8 +210,7 @@ function rowsForEvents(events: StoredEvent[]) {
       previous.issuer === event.issuer &&
       previous.name === event.name &&
       previous.description === event.description &&
-      JSON.stringify(previous.style ?? null) ===
-        JSON.stringify(event.style ?? null) &&
+      styleKey(previous.style) === styleKey(event.style) &&
       previous.endDate === event.date
     ) {
       previous.endDate = addDays(event.date, 1);
@@ -384,6 +391,7 @@ export async function toggleCareEventDates(
         ],
       );
     }
+    await deleteExpensesOfRemovedGroup(client, ownerUserId, groupId);
   });
 
   return listCareEvents(ownerUserId, groupId);
@@ -471,14 +479,235 @@ export async function deleteProjectedCareEvent(
         ],
       );
     }
+    await deleteExpensesOfRemovedGroup(client, ownerUserId, row.group_id);
   });
 }
 
 const CARE_GROUP_PATTERN = /^CARE:\S{1,250}$/;
 
-// Sets one caregiver per date: every care range (legacy ALTERNATING or
-// CARE:*) covering a given date is cut around it before the new days are
-// inserted, so each day ends up with exactly one caregiver.
+export type CareAssignment = {
+  date: string;
+  subjectId: string;
+  wardId: string | null;
+  style?: CalendarEvent["style"];
+};
+
+type CareEntry = Omit<StoredEvent, "date">;
+type CareDay = { shared: CareEntry | null; wards: Map<string, CareEntry> };
+
+const sameCare = (left: CareEntry, right: CareEntry) =>
+  careSubjectOf(left.groupId, "") === careSubjectOf(right.groupId, "") &&
+  left.type === right.type &&
+  styleKey(left.style) === styleKey(right.style);
+
+async function rowsOverlapping(
+  client: PoolClient,
+  ownerUserId: string,
+  start: string,
+  endExclusive: string,
+) {
+  const result = await client.query<CareRangeRow>(
+    `
+      select id, group_id, start_date, end_date, event_type, issuer, name,
+        description, style, created_at, updated_at
+      from care_event_ranges
+      where owner_user_id = $1
+        and (group_id = 'ALTERNATING' or group_id like 'CARE:%')
+        and start_date < $3::date
+        and end_date > $2::date
+      for update
+    `,
+    [ownerUserId, start, endExclusive],
+  );
+  return result.rows;
+}
+
+// Applies care assignments (shared or per ward) and rewrites the affected
+// care ranges so that:
+// - every (date, ward) has exactly one caregiver: assigning a single ward on
+//   a shared day splits that day into per-ward care for the other wards,
+// - per-ward days where every ward has the same caregiver collapse back into
+//   shared care,
+// - touching ranges of the same caregiver and scope merge into one range
+//   (e.g. 1–5 and 6–10 December become a single 1–10 range).
+export async function applyCareAssignments(
+  client: PoolClient,
+  ownerUserId: string,
+  assignments: CareAssignment[],
+) {
+  if (!assignments.length) return;
+  const wardResult = await client.query<{ id: string }>(
+    "select id from care_wards where owner_user_id = $1",
+    [ownerUserId],
+  );
+  const wardIds = wardResult.rows.map((row) => row.id);
+  const selfSubject = `self:${ownerUserId}`;
+  for (const assignment of assignments) {
+    if (assignment.wardId && !wardIds.includes(assignment.wardId)) {
+      throw new CareEventValidationError("Nieznany podopieczny.");
+    }
+  }
+
+  const dates = assignments.map((item) => item.date).sort();
+  // Includes the neighbouring days so touching ranges can merge.
+  const windowStart = addDays(dates[0], -1);
+  const windowEnd = addDays(dates[dates.length - 1], 2);
+  const nearby = await rowsOverlapping(client, ownerUserId, windowStart, windowEnd);
+  // Every date of this region is fully loaded, so it can be normalised.
+  const completeStart = nearby.reduce(
+    (min, row) => (row.start_date < min ? row.start_date : min),
+    windowStart,
+  );
+  const completeEnd = nearby.reduce(
+    (max, row) => (row.end_date > max ? row.end_date : max),
+    windowEnd,
+  );
+  const rows = await rowsOverlapping(client, ownerUserId, completeStart, completeEnd);
+
+  const days = new Map<string, CareDay>();
+  const dayOf = (date: string) => {
+    const existing = days.get(date);
+    if (existing) return existing;
+    const created: CareDay = { shared: null, wards: new Map() };
+    days.set(date, created);
+    return created;
+  };
+  for (const row of rows) {
+    const entry: CareEntry = {
+      groupId: row.group_id,
+      type: row.event_type,
+      issuer: row.issuer,
+      name: row.name,
+      description: row.description,
+      // Stored as `{}` when absent; normalise so equal care compares equal.
+      style:
+        row.style && Object.keys(row.style).length ? row.style : undefined,
+    };
+    const wardId =
+      row.group_id === "ALTERNATING" ? null : parseCareGroup(row.group_id)?.wardId;
+    for (let date = row.start_date; date < row.end_date; date = addDays(date, 1)) {
+      const day = dayOf(date);
+      if (wardId) day.wards.set(wardId, entry);
+      else day.shared = entry;
+    }
+  }
+
+  for (const assignment of assignments) {
+    const entry: CareEntry = {
+      groupId: careGroupId(assignment.subjectId, assignment.wardId),
+      type: "ALTERNATING" as CalendarEvent["type"],
+      issuer: assignment.subjectId,
+      name: assignment.subjectId,
+      description: "",
+      style: assignment.style,
+    };
+    const day = dayOf(assignment.date);
+    if (!assignment.wardId) {
+      day.shared = entry;
+      day.wards.clear();
+      continue;
+    }
+    if (day.shared) {
+      const sharedSubject = careSubjectOf(day.shared.groupId, selfSubject);
+      for (const wardId of wardIds) {
+        if (!day.wards.has(wardId)) {
+          day.wards.set(wardId, {
+            ...day.shared,
+            groupId: careGroupId(sharedSubject, wardId),
+          });
+        }
+      }
+      day.shared = null;
+    }
+    day.wards.set(assignment.wardId, entry);
+  }
+
+  for (const [date, day] of days) {
+    if (date < completeStart || date >= completeEnd) continue;
+    if (day.shared || !wardIds.length) continue;
+    const entries = wardIds.map((wardId) => day.wards.get(wardId));
+    const first = entries[0];
+    if (!first || entries.some((entry) => !entry || !sameCare(entry, first))) {
+      continue;
+    }
+    day.shared = {
+      ...first,
+      groupId: careGroupId(careSubjectOf(first.groupId, selfSubject)),
+    };
+    day.wards.clear();
+  }
+
+  for (const row of rows) {
+    await client.query("delete from care_event_ranges where id = $1", [row.id]);
+  }
+  const events: StoredEvent[] = [];
+  for (const [date, day] of days) {
+    if (day.shared) events.push({ ...day.shared, date });
+    for (const entry of day.wards.values()) events.push({ ...entry, date });
+  }
+  for (const range of rowsForEvents(events)) {
+    await client.query(
+      `
+        insert into care_event_ranges (
+          id, owner_user_id, group_id, start_date, end_date, event_type,
+          issuer, name, description, style
+        )
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `,
+      [
+        randomUUID(),
+        ownerUserId,
+        range.groupId,
+        range.date,
+        range.endDate,
+        range.type,
+        range.issuer,
+        range.name ?? "",
+        range.description ?? "",
+        range.style ?? {},
+      ],
+    );
+  }
+}
+
+// Shared care applies to every ward, including ones added later. Before a new
+// ward is created, shared ranges are copied to each existing ward and removed,
+// so the new ward starts without any care.
+export async function splitSharedCareToWards(
+  client: PoolClient,
+  ownerUserId: string,
+  wardIds: string[],
+) {
+  if (!wardIds.length) return;
+  const sharedFilter = `
+    owner_user_id = $1
+    and (group_id = 'ALTERNATING'
+      or (group_id like 'CARE:%' and position('~' in group_id) = 0))
+  `;
+  await client.query(
+    `
+      insert into care_event_ranges (
+        id, owner_user_id, group_id, start_date, end_date, event_type,
+        issuer, name, description, style
+      )
+      select
+        gen_random_uuid(), owner_user_id,
+        (case when group_id = 'ALTERNATING' then 'CARE:self:' || owner_user_id
+          else group_id end) || '~' || ward.id,
+        start_date, end_date, event_type, issuer, name, description, style
+      from care_event_ranges
+      cross join unnest($2::text[]) as ward(id)
+      where ${sharedFilter}
+    `,
+    [ownerUserId, wardIds],
+  );
+  await client.query(`delete from care_event_ranges where ${sharedFilter}`, [
+    ownerUserId,
+  ]);
+}
+
+// Sets one caregiver per date (shared or for a single ward). See
+// applyCareAssignments for how overlapping care is resolved.
 export async function assignCareDates(ownerUserId: string, input: unknown) {
   if (!input || typeof input !== "object") {
     throw new CareEventValidationError("Brakuje danych przypisania.");
@@ -487,34 +716,32 @@ export async function assignCareDates(ownerUserId: string, input: unknown) {
   if (!Array.isArray(candidate.assignments) || !candidate.assignments.length) {
     throw new CareEventValidationError("Lista dni jest pusta.");
   }
-  if (candidate.assignments.length > 3660) {
+  if (candidate.assignments.length > 3660 * 10) {
     throw new CareEventValidationError("Za dużo dni w jednym zapisie.");
   }
 
-  const byDate = new Map<string, StoredEvent>();
+  const byKey = new Map<string, CareAssignment>();
   for (const item of candidate.assignments) {
     const entry =
       item && typeof item === "object" ? (item as Record<string, unknown>) : {};
     if (!isoDate(entry.date)) {
       throw new CareEventValidationError("Nieprawidłowa data.");
     }
-    if (
-      typeof entry.groupId !== "string" ||
-      !CARE_GROUP_PATTERN.test(entry.groupId)
-    ) {
+    const group =
+      typeof entry.groupId === "string" && CARE_GROUP_PATTERN.test(entry.groupId)
+        ? parseCareGroup(entry.groupId)
+        : null;
+    if (!group?.subjectId) {
       throw new CareEventValidationError("Nieprawidłowy opiekun.");
     }
     const styleValue =
       entry.style && typeof entry.style === "object"
         ? (entry.style as Record<string, unknown>)
         : null;
-    byDate.set(entry.date, {
+    byKey.set(`${entry.date}\0${group.wardId ?? ""}`, {
       date: entry.date,
-      groupId: entry.groupId,
-      type: "ALTERNATING" as CalendarEvent["type"],
-      issuer: entry.groupId.slice("CARE:".length),
-      name: entry.groupId.slice("CARE:".length),
-      description: "",
+      subjectId: group.subjectId,
+      wardId: group.wardId,
       style:
         typeof styleValue?.background === "string" &&
         typeof styleValue.color === "string"
@@ -522,48 +749,18 @@ export async function assignCareDates(ownerUserId: string, input: unknown) {
           : undefined,
     });
   }
+  // A shared assignment on a date overrides per-ward ones sent for it.
+  const assignments = [...byKey.values()].sort(
+    (left, right) =>
+      left.date.localeCompare(right.date) ||
+      Number(Boolean(left.wardId)) - Number(Boolean(right.wardId)),
+  );
 
-  const dates = [...byDate.keys()].sort();
-  const blocks: Array<{ start: string; endExclusive: string }> = [];
-  for (const date of dates) {
-    const previous = blocks[blocks.length - 1];
-    if (previous && previous.endExclusive === date) {
-      previous.endExclusive = addDays(date, 1);
-    } else {
-      blocks.push({ start: date, endExclusive: addDays(date, 1) });
-    }
-  }
+  await withPostgresTransaction((client) =>
+    applyCareAssignments(client, ownerUserId, assignments),
+  );
 
-  await withPostgresTransaction(async (client) => {
-    for (const block of blocks) {
-      await cutCareRanges(client, ownerUserId, block.start, block.endExclusive);
-    }
-
-    for (const range of rowsForEvents([...byDate.values()])) {
-      await client.query(
-        `
-          insert into care_event_ranges (
-            id, owner_user_id, group_id, start_date, end_date, event_type,
-            issuer, name, description, style
-          )
-          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-        `,
-        [
-          randomUUID(),
-          ownerUserId,
-          range.groupId,
-          range.date,
-          range.endDate,
-          range.type,
-          range.issuer,
-          range.name ?? "",
-          range.description ?? "",
-          range.style ?? {},
-        ],
-      );
-    }
-  });
-
+  const dates = assignments.map((item) => item.date);
   return listCareEvents(ownerUserId, undefined, "ALTERNATING", dates[0], dates[dates.length - 1]);
 }
 

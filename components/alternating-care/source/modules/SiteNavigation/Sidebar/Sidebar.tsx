@@ -53,8 +53,26 @@ export const Sidebar = (props: SidebarProps) => {
             </li>
 
             <li>
-              <Link href='/alternating-care/day-plan' onClick={toggle}>
+              <Link href='/alternating-care/day-plan?range=day' onClick={toggle}>
                 <h2>{i18n.dayPlan}</h2>
+              </Link>
+            </li>
+
+            <li>
+              <Link href='/alternating-care/day-plan?range=week' onClick={toggle}>
+                <h2>{i18n.weekPlan}</h2>
+              </Link>
+            </li>
+
+            <li>
+              <Link href='/alternating-care/day-plan?range=month' onClick={toggle}>
+                <h2>{i18n.monthPlan}</h2>
+              </Link>
+            </li>
+
+            <li>
+              <Link href='/alternating-care/day-plan?tab=lessons' onClick={toggle}>
+                <h2>{i18n.lessonPlan}</h2>
               </Link>
             </li>
 

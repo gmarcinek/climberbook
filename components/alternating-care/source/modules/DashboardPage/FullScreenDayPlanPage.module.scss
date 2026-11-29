@@ -18,16 +18,6 @@
   margin-bottom: 10px;
 }
 
-.backLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #2d6f8d;
-  font-size: 0.82rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .tabs {
   display: inline-flex;
   gap: 4px;
@@ -64,47 +54,104 @@
   display: flex;
   min-width: 0;
   flex: 1;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.childTabs {
+.headerActions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  flex: none;
+  align-items: center;
+
+  &:empty {
+    display: none;
+  }
 }
 
-.childTab {
+.childPicker {
+  position: relative;
+  min-width: 0;
+}
+
+.childPickerTrigger {
   display: inline-flex;
+  max-width: 100%;
+  min-height: 34px;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   border: 1px solid #dce3e7;
   border-radius: 8px;
-  padding: 4px 14px 4px 8px;
+  padding: 4px 10px 4px 6px;
   background: #fff;
   color: #33454d;
-  font-size: 0.82rem;
-  text-align: left;
   cursor: pointer;
+  font-size: 0.82rem;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    color: #788088;
+    transition: transform 150ms ease;
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
 
   &:hover {
     background: #f1f5f7;
   }
+}
 
-  &[aria-selected='true'] {
-    border-color: transparent;
-    background: #2d5465;
-    color: #fff;
+.childPickerList {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 200px;
+  max-height: 60vh;
+  gap: 2px;
+  overflow-y: auto;
+  margin: 0;
+  border: 1px solid #dce3e7;
+  border-radius: 10px;
+  padding: 4px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(35, 55, 65, 0.16);
+  list-style: none;
 
-    .childInitial {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
+  button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 8px;
+    background: transparent;
+    color: #33454d;
+    cursor: pointer;
+    font-size: 0.84rem;
+    text-align: left;
+
+    &:hover {
+      background: #f1f5f7;
     }
 
-    small {
-      color: rgba(255, 248, 237, 0.82);
+    &[aria-selected='true'] {
+      background: #eaf3f6;
+    }
+
+    > svg {
+      margin-left: auto;
+      color: #2d6f8d;
     }
   }
 }
@@ -113,6 +160,7 @@
   display: grid;
   width: 24px;
   height: 24px;
+  flex: none;
   place-items: center;
   border-radius: 50%;
   background: #e8f0f2;
@@ -144,34 +192,6 @@
   }
 }
 
-.modeSwitch {
-  display: inline-flex;
-  gap: 4px;
-  border: 1px solid #dfe6eb;
-  border-radius: 10px;
-  padding: 3px;
-  background: #fff;
-
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border: 0;
-    border-radius: 7px;
-    padding: 6px 12px;
-    background: transparent;
-    color: #4f5960;
-    font-size: 0.82rem;
-    font-weight: 700;
-    cursor: pointer;
-
-    &[aria-checked='true'] {
-      background: #2d5465;
-      color: #fff;
-    }
-  }
-}
-
 .plan {
   display: grid;
   min-height: 0;
@@ -191,6 +211,8 @@
   }
 
   .topBar {
+    flex-wrap: nowrap;
+    gap: 8px;
     margin: 0;
     padding: 8px 14px;
   }
@@ -200,8 +222,25 @@
     border-radius: 0;
   }
 
+  .tabs {
+    flex: none;
+  }
+
+  // Phones switch day / week / month / lesson plans from the main menu, so
+  // the tabs go; the bar stays only for the lesson plan's child picker.
+  .tabs,
+  .topBar:not(:has(.lessonControls)) {
+    display: none;
+  }
+
   .lessonControls {
-    flex-basis: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 520px) {
+  .tab {
+    padding: 6px 8px;
   }
 }
 
@@ -211,37 +250,43 @@
     background: var(--tp-bg);
   }
 
-  .backLink {
-    color: var(--tp-teal);
-  }
-
-  .tabs,
-  .modeSwitch {
+  .tabs {
     border-color: #263032;
     background: #161b1c;
   }
 
-  .tab,
-  .modeSwitch button {
+  .tab {
     color: var(--tp-muted);
   }
 
   .tab:hover,
-  .childTab:hover {
+  .childPickerTrigger:hover,
+  .childPickerList button:hover {
     background: #20272a;
   }
 
-  .tab[aria-selected='true'],
-  .modeSwitch button[aria-checked='true'],
-  .childTab[aria-selected='true'] {
+  .tab[aria-selected='true'] {
     background: var(--tp-teal);
     color: #fff;
   }
 
-  .childTab {
+  .childPickerTrigger,
+  .childPickerList {
     border-color: #263032;
     background: #161b1c;
     color: var(--tp-text);
+  }
+
+  .childPickerList button {
+    color: var(--tp-text);
+
+    &[aria-selected='true'] {
+      background: #20272a;
+    }
+
+    > svg {
+      color: var(--tp-teal);
+    }
   }
 
   .childInitial {
@@ -249,7 +294,8 @@
     color: var(--tp-teal);
   }
 
-  .childIdentity small {
+  .childIdentity small,
+  .childPickerTrigger svg {
     color: var(--tp-muted);
   }
 

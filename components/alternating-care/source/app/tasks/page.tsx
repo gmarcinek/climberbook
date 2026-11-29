@@ -7,9 +7,8 @@ import {
 } from '@api/db/events/careEventsApi';
 import { useAppContext } from '@app/AppContext';
 import PageContainer from '@components/PageContainer/PageContainer';
-import { DashboardEventForm } from '@modules/DashboardPage/components/DashboardEventForm/DashboardEventForm';
+import { TimelineEventDialog } from '@app/timeline/TimelineEventDialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import {
   Check,
   CheckCircle2,
@@ -27,9 +26,6 @@ export default function TasksPage() {
   const isEnglish = language === 'en';
   const queryClient = useQueryClient();
   const [isAddingTask, setIsAddingTask] = useState(false);
-  const [newTaskDates, setNewTaskDates] = useState(
-    () => new Set([dayjs().format('YYYY-MM-DD')]),
-  );
   const [updatingGroup, setUpdatingGroup] = useState<string | null>(null);
   const [draggedGroup, setDraggedGroup] = useState<string | null>(null);
   const todosQuery = useQuery({
@@ -173,15 +169,9 @@ export default function TasksPage() {
     }
   };
 
-  const openTaskForm = () => {
-    setNewTaskDates(new Set([dayjs().format('YYYY-MM-DD')]));
-    setIsAddingTask((current) => !current);
-  };
+  const openTaskForm = () => setIsAddingTask(true);
 
-  const closeTaskForm = () => {
-    setIsAddingTask(false);
-    setNewTaskDates(new Set([dayjs().format('YYYY-MM-DD')]));
-  };
+  const closeTaskForm = () => setIsAddingTask(false);
 
   return (
     <PageContainer scrollable isFullWidth>
@@ -237,37 +227,17 @@ export default function TasksPage() {
                 </div>
               </header>
               {isAddingTask && (
-                <div className={styles.addTaskForm}>
-                  <div className={styles.addTaskFormHeader}>
-                    <span>
-                      <Plus size={18} aria-hidden />
-                    </span>
-                    <div>
-                      <strong>{isEnglish ? 'New task' : 'Nowe zadanie'}</strong>
-                      <small>
-                        {isEnglish
-                          ? 'Add a short title and optional details.'
-                          : 'Dodaj krótki tytuł i opcjonalne szczegóły.'}
-                      </small>
-                    </div>
-                  </div>
-                  <DashboardEventForm
-                    selection={[...newTaskDates]}
-                    setSelection={setNewTaskDates}
-                    setIsMultiSelectionMode={() => undefined}
-                    initialType={CalendarEventType.Todo}
-                    submitLabel={isEnglish ? 'Add task' : 'Dodaj zadanie'}
-                    staticLayout
-                    redirectAfterSave="/alternating-care/tasks"
-                    onCancel={closeTaskForm}
-                    onSuccess={() => {
-                      void queryClient.invalidateQueries({
-                        queryKey: ['careTodos'],
-                      });
-                      closeTaskForm();
-                    }}
-                  />
-                </div>
+                <TimelineEventDialog
+                  groupEvents={[]}
+                  initialType={CalendarEventType.Todo}
+                  redirectAfterSave="/alternating-care/tasks"
+                  onClose={closeTaskForm}
+                  onSaved={() => {
+                    void queryClient.invalidateQueries({
+                      queryKey: ['careTodos'],
+                    });
+                  }}
+                />
               )}
               <ul>
                 {pending.length > 0 ? (

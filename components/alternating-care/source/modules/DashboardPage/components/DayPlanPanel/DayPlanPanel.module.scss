@@ -28,12 +28,20 @@
 }
 
 .headerMeta,
-.headerMain,
+.headerTopRow,
 .headerTitleRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+}
+
+.headerMain {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -125,7 +133,7 @@
   gap: 6px;
   width: auto;
   padding: 0 12px;
-  height: 38px;
+  height: 34px;
   border: 1px solid #2d6f8d;
   border-radius: 8px;
   background: #2d6f8d;
@@ -146,7 +154,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 34px;
+  height: 34px;
   border: 1px solid #d9e1e7;
   border-radius: 7px;
   padding: 5px 9px;
@@ -160,12 +168,13 @@
 
 .rangeTabs {
   display: flex;
+  height: 34px;
   padding: 3px;
   border-radius: 8px;
   background: #f1f4f7;
 
   button {
-    min-height: 30px;
+    height: 28px;
     border: 0;
     border-radius: 6px;
     padding: 4px 9px;
@@ -177,20 +186,40 @@
   }
 }
 
+// Page-level Plan/Lessons tabs hosted in the panel header (desktop only).
+.headerTabsSlot {
+  display: inline-flex;
+  flex: none;
+}
+
+@media (max-width: 767px) {
+  .headerTabsSlot {
+    display: none;
+  }
+}
+
 .dateNavigator {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) 34px;
   align-items: center;
   gap: 8px;
-  padding: 14px 20px 10px;
+  margin: 6px 20px 4px;
+  padding: 4px 0;
 
+  // Same look as the calendar month heading: light text, bold red year.
   strong {
     overflow: hidden;
-    font-size: 0.88rem;
+    color: #333;
+    font-size: 1.25rem;
+    font-weight: 300;
     text-align: center;
     text-overflow: ellipsis;
-    text-transform: capitalize;
     white-space: nowrap;
+  }
+
+  .dateNavigatorYear {
+    color: #ff4f4f;
+    font-weight: 600;
   }
 
   button {
@@ -206,12 +235,532 @@
   }
 }
 
+// Desktop: period navigation lives in the header as two chevrons.
+.headerDayRow {
+  display: flex;
+  width: 100%;
+  padding: 4px 0;
+
+  .headerNav {
+    flex: 1;
+    justify-content: space-between;
+  }
+
+  .headerNavLabel {
+    padding: 0;
+    color: #333;
+    font-size: 1.25rem;
+    font-weight: 300;
+  }
+
+  .headerNavYear {
+    color: #ff4f4f;
+    font-weight: 600;
+    white-space: pre;
+  }
+}
+
+.headerNav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  .headerNavLabel {
+    white-space: nowrap;
+  }
+
+  button {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    border: 1px solid #dfe6eb;
+    border-radius: 7px;
+    background: #fff;
+    color: #50606d;
+    cursor: pointer;
+    place-items: center;
+
+    &:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+  }
+}
+
 .planBody {
-  --plan-body-padding-top: 20px;
+  --plan-body-padding-top: 0px;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: var(--plan-body-padding-top) 20px 20px;
+}
+
+// Custody strip: one thin cell per ward, coloured by the day's caregiver.
+// Cells of consecutive days merge visually into one tile across the grid.
+.dayCustody {
+  display: grid;
+  gap: 3px;
+}
+
+// Custody tiles: shaped fills, edge accents and split-day segments. Shared
+// by the week strip and the single-day strip.
+@mixin custody-tiles {
+  // Fixed height keeps every column's strip perfectly level; labels are
+  // absolute so they can spill over short days instead of being clipped.
+  // The tile fill is painted by ::before so clip-path shapes (flag notch at
+  // block start, pennant tip at block end) never clip overflowing labels.
+  .dayCustodyCell {
+    position: relative;
+    z-index: 0;
+    height: 44px;
+    overflow: visible;
+    font-size: 0.76rem;
+
+    .custodyLabel {
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: 7px;
+      overflow: visible;
+      max-width: none;
+      transform: translateY(-50%);
+      text-overflow: clip;
+    }
+  }
+
+  .dayCustodyCell:not(.custodySplitDay) {
+    background: transparent !important;
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: var(--cell-fill, transparent);
+    }
+
+    // Block start: a ">" notch cut into the left edge (flag style).
+    &.custodyStart::before {
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 8px 50%);
+    }
+
+    // Block end: the right edge runs out to a ">" pennant tip.
+    &.custodyEnd::before {
+      right: -8px;
+      clip-path: polygon(
+        0 0,
+        calc(100% - 8px) 0,
+        100% 50%,
+        calc(100% - 8px) 100%,
+        0 100%
+      );
+    }
+
+    &.custodyStart.custodyEnd::before {
+      right: -8px;
+      clip-path: polygon(
+        0 0,
+        calc(100% - 8px) 0,
+        100% 50%,
+        calc(100% - 8px) 100%,
+        0 100%,
+        8px 50%
+      );
+    }
+
+    // Darker edge accent following the notch / tip (left-right only).
+    &.custodyStart::after,
+    &.custodyEnd::after,
+    &.custodyRowStart::after,
+    &.custodyRowEnd::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: 0;
+      bottom: 0;
+      width: 13px;
+      background: var(--cell-border, transparent);
+      clip-path: polygon(0 0, 5px 0, 13px 50%, 5px 100%, 0 100%, 8px 50%);
+    }
+
+    &.custodyStart::after {
+      left: 0;
+    }
+
+    &.custodyEnd::after {
+      left: calc(100% - 5px);
+    }
+
+    // Rendered-range start of a continuing block: straight, sharp accent.
+    &.custodyRowStart:not(.custodyStart)::after {
+      left: 0;
+      width: 5px;
+      clip-path: none;
+    }
+
+    // Rendered-range end of a continuing block: straight accent as well.
+    &.custodyRowEnd:not(.custodyEnd)::after {
+      right: 0;
+      left: auto;
+      width: 5px;
+      clip-path: none;
+    }
+
+    &.custodyStart .custodyLabel {
+      left: 18px;
+    }
+  }
+
+  // Split handover day: both segments get the same shapes around the badge
+  // (pennant tip before it, flag notch after it) plus darker edge accents.
+  .dayCustodyCell.custodySplitDay {
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: 0;
+      bottom: 0;
+    }
+
+    &::before {
+      left: 0;
+      width: calc(var(--split-pos, 50%) - 30px);
+      background: var(--prev-fill, transparent);
+      clip-path: polygon(
+        0 0,
+        calc(100% - 8px) 0,
+        100% 50%,
+        calc(100% - 8px) 100%,
+        0 100%
+      );
+    }
+
+    &::after {
+      right: 0;
+      left: calc(var(--split-pos, 50%) + 30px);
+      background: var(--next-fill, transparent);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 8px 50%);
+    }
+  }
+
+  // Darker accents on both segment edges around the split badge.
+  .custodySplitAccent {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--split-pos, 50%) - 43px);
+    width: 13px;
+    background: var(--prev-border, transparent);
+    clip-path: polygon(0 0, 5px 0, 13px 50%, 5px 100%, 0 100%, 8px 50%);
+    pointer-events: none;
+  }
+
+  .custodySplitAccentNext {
+    left: calc(var(--split-pos, 50%) + 30px);
+    background: var(--next-border, transparent);
+  }
+}
+
+// Day view: full-width strip right below the date navigator.
+.planBody > .dayCustody {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  margin: calc(0px - var(--plan-body-padding-top)) 0 10px;
+  padding: 0 0 6px;
+  background: #fff;
+}
+
+// Week list (dashboard): the same strip under each day heading.
+.dayGroup > .dayCustody {
+  margin: 0 0 8px;
+}
+
+.planBody > .dayCustody,
+.dayGroup > .dayCustody {
+  @include custody-tiles;
+
+  // No swap badge here: the two segments meet with just a small gap.
+  .custodyHandoverMid {
+    display: none;
+  }
+
+  .dayCustodyCell.custodySplitDay {
+    &::before {
+      width: calc(var(--split-pos, 50%) - 0.125rem);
+    }
+
+    // The next segment's 8px notch nests the previous tip: shift it back
+    // by the notch depth so the visible gap stays 0.25rem.
+    &::after {
+      left: calc(var(--split-pos, 50%) + 0.125rem - 8px);
+    }
+  }
+
+  .custodySplitAccent {
+    left: calc(var(--split-pos, 50%) - 0.125rem - 13px);
+  }
+
+  .custodySplitAccentNext {
+    left: calc(var(--split-pos, 50%) + 0.125rem - 8px);
+  }
+
+  .dayCustodyCell.custodySplitDay .custodyLabelNext {
+    left: calc(var(--split-pos, 50%) + 14px);
+  }
+}
+
+// Week view: custody strip and all-day chips share one sticky block pinned
+// right below the sticky day label.
+.weekStickyTop {
+  position: sticky;
+  z-index: 3;
+  top: calc(-1 * var(--plan-body-padding-top) + var(--week-label-height, 34px));
+  margin: -6px 0 8px;
+
+  // The strip masks content scrolling under it; the wrapper itself stays
+  // transparent so empty all-day areas show no background.
+  .dayCustody {
+    padding-bottom: 5px;
+    background: var(--sticky-top-bg, #fff);
+  }
+
+  @include custody-tiles;
+
+  // A continuing block paints across the 12px column gap; the 1px overlap
+  // under the next day's cell hides the seam between tiles.
+  .dayCustodyCell:not(.custodyEnd) {
+    margin-right: -13px;
+  }
+
+  .dayCustody + [data-all-day-row] {
+    margin-top: 1px;
+  }
+
+  // The shared wrapper is sticky; its children stay in normal flow.
+  .allDayColumn,
+  .allDayAxis {
+    position: static;
+    padding-bottom: 0;
+  }
+
+  // Empty all-day cells render without a background; lane columns stay
+  // transparent too (the bars carry their own chip background).
+  .allDayColumn {
+    background: transparent;
+
+    &:not(:empty):not(.allDayLaneColumn) {
+      background: var(--sticky-top-bg, #fff);
+    }
+  }
+}
+
+// The axis column stays fully opaque to mask hour labels while scrolling.
+.weekTimeAxis .weekStickyTop {
+  background: #fff;
+}
+
+// Axis toggle collapsing the custody + all-day strip.
+.stickyTopToggle {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  display: grid;
+  width: 100%;
+  height: 36px;
+  padding: 3px 0 2px;
+  border: 1px solid #dfe6eb;
+  border-radius: 7px;
+  background: #f2f6f8;
+  color: #50606d;
+  cursor: pointer;
+  place-items: center;
+
+  &:hover {
+    border-color: #c8d4db;
+    background: #e7eef2;
+    color: #2d5465;
+  }
+}
+
+// Collapsed: only a slim band with the reopen chevron remains.
+.topStripCollapsed .weekStickyTop {
+  min-height: 38px;
+}
+
+// Earlier columns stack above later ones so an overflowing custody label
+// can lie on top of the following days instead of being covered.
+@for $i from 2 through 9 {
+  .weekGrid > .weekDay:nth-child(#{$i}) .weekStickyTop {
+    z-index: #{16 - $i};
+  }
+}
+
+// Time axis copy: keeps the hour scale aligned with the day columns and
+// masks hour labels scrolling under the custody strip.
+.dayCustodyGhost .dayCustodyCell {
+  visibility: hidden;
+}
+
+.dayCustodyCell {
+  display: flex;
+  min-height: 17px;
+  min-width: 0;
+  align-items: center;
+  overflow: hidden;
+  padding: 1px 7px;
+  background: #eceff1;
+  font-size: 0.66rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.custodyStart {
+  border-top-left-radius: 7px;
+  border-bottom-left-radius: 7px;
+}
+
+.custodyEnd {
+  border-top-right-radius: 7px;
+  border-bottom-right-radius: 7px;
+}
+
+// Custody label: avatars + "Ward: Caregiver", with continuation chevrons.
+.custodyLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
+  }
+}
+
+.custodyLabel .custodyLabelText {
+  overflow: visible;
+}
+
+.custodySeparator {
+  margin: 0 2px;
+  opacity: 0.55;
+}
+
+.custodyRole {
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+// Narrow panel: only avatar + caregiver name fit in the custody label.
+.compact {
+  .custodyWardName,
+  .custodySeparator,
+  .custodyRole {
+    display: none;
+  }
+}
+
+.custodyAvatar {
+  display: inline-grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.28);
+  font-size: 0.72rem;
+  font-weight: 700;
+  object-fit: cover;
+  place-items: center;
+  text-transform: uppercase;
+}
+
+// Simplified mode: a lone swap icon centred on the boundary between the
+// two custody blocks. It belongs to the outgoing column, which stacks
+// above the next one, so nothing with a background can cover it.
+.custodyHandoverCluster {
+  display: none;
+}
+
+.weekStickyTop .dayCustodyCell .custodyHandoverCluster {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  // Centred exactly on the day boundary (middle of the column gap).
+  left: calc(100% + 26px);
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #d7dfe5;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(22, 42, 52, 0.3);
+  color: #2d5465;
+  place-items: center;
+  transform: translate(-50%, -50%);
+}
+
+// Tiles reach toward the swap icon, which stays on the day boundary.
+.weekStickyTop .dayCustodyCell.custodyHandoverDay {
+  margin-left: 6px;
+}
+
+.weekStickyTop .dayCustodyCell.custodyBeforeHandover {
+  margin-right: 20px;
+}
+
+// Half-day / hourly modes: swap badge placed at the split position
+// (middle of the day or the handoff hour's position).
+.custodyHandoverMid {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: var(--split-pos, 50%);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(22, 42, 52, 0.3);
+  color: #2d5465;
+  transform: translate(-50%, -50%);
+
+  b {
+    font-size: 0.56rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  svg {
+    display: block;
+  }
+}
+
+// On a split handover day the label sits past the swap badge and the
+// segment's edge accent, on the incoming caregiver's side.
+.weekStickyTop .dayCustodyCell.custodySplitDay .custodyLabel {
+  left: calc(var(--split-pos, 50%) + 50px);
+}
+
+// Custody strip of the week in the month view headers: a cell per day.
+.weekCareDots {
+  display: flex;
+  gap: 2px;
+  margin-top: 5px;
+
+  > span {
+    height: 10px;
+    flex: 1;
+    border-radius: 3px;
+  }
 }
 
 .dayGroup {
@@ -219,20 +768,54 @@
     margin-top: 18px;
   }
 
+  // Per-day add action closing each day's tiles.
+  .dayAddAction {
+    display: flex;
+    width: 100%;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 8px;
+    border: 1px dashed #c8d4db;
+    border-radius: 8px;
+    background: transparent;
+    color: #2d6f8d;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 650;
+
+    &:hover {
+      border-color: #2d6f8d;
+      background: #f2f6f8;
+    }
+  }
+
+  // Day heading styled like the single-day header / calendar month heading.
   > h3 {
     display: flex;
     align-items: center;
-    gap: 7px;
-    margin: 0 0 8px;
-    color: #596875;
-    font-size: 0.76rem;
-    font-weight: 400 !important;
-    line-height: 1.4;
-    text-transform: capitalize;
+    gap: 8px;
+    margin: 0 0 6px;
+    padding: 2px 0;
+    color: #333;
+    font-size: 1rem;
+    font-weight: 300 !important;
+    line-height: 1.5;
 
     svg {
       flex: none;
-      color: #8a98a3;
+      color: #5f6d78;
+    }
+
+    .dayGroupDay {
+      color: #ff4f4f;
+      font-weight: 600;
+    }
+
+    b {
+      font-weight: 600;
     }
   }
 
@@ -520,6 +1103,70 @@
   }
 }
 
+// Week view: continuous all-day bars; multi-day events merge across columns
+// like custody tiles. Start and end days carry the coloured borders.
+.allDayLaneColumn {
+  overflow: visible;
+  padding: 0;
+}
+
+.allDayBar {
+  position: relative;
+  display: flex;
+  height: 44px;
+  min-width: 0;
+  align-items: center;
+  overflow: visible;
+  padding: 0;
+  border: 1px solid #dfe7eb;
+  border-right: 0;
+  border-left: 0;
+  background: #fff;
+  cursor: pointer;
+
+  // Paints across the 12px column gap; next day's bar hides the seam.
+  &:not(.allDayBarEnd) {
+    margin-right: -13px;
+  }
+}
+
+.allDayBarStart {
+  border-left: 5px solid var(--event-color, #009688);
+  border-top-left-radius: 9px;
+  border-bottom-left-radius: 9px;
+}
+
+.allDayBarEnd {
+  border-right: 5px solid var(--event-color, #009688);
+  border-top-right-radius: 9px;
+  border-bottom-right-radius: 9px;
+}
+
+.allDayBarLabel {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: visible;
+  color: #26323c;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.allDayBarTitle {
+  color: #263a45;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.allDayBarSpacer {
+  height: 44px;
+}
+
 .allDayAxis {
   position: sticky;
   z-index: 1;
@@ -575,6 +1222,28 @@
 
 .clickableTimeSlot {
   z-index: 0;
+
+  // Hovering a free slot shows which hour range it would create.
+  &:hover {
+    z-index: 1;
+    background: rgba(45, 84, 101, 0.05);
+
+    &::after {
+      content: attr(data-hour-range);
+      position: absolute;
+      z-index: 2;
+      top: 3px;
+      left: 6px;
+      padding: 1px 8px;
+      border-radius: 6px;
+      background: #2d5465;
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 600;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+  }
 }
 
 .currentTimeLine {
@@ -700,7 +1369,8 @@
   overflow-y: auto;
   border: 1px solid #dce4e8;
   border-radius: 14px;
-  padding: 24px;
+  --editor-padding-x: 24px;
+  padding: 24px var(--editor-padding-x) 0;
   background: #fff;
   box-shadow: 0 24px 70px rgba(25, 39, 46, 0.24);
   transform: translate(-50%, -50%);
@@ -730,8 +1400,14 @@
 
 .editorHeaderActions {
   display: flex;
+  flex: 1;
   align-items: center;
   gap: 6px;
+
+  // Destructive action sits apart, on the far left.
+  .deleteEvent {
+    margin-right: auto;
+  }
 
   button {
     display: inline-flex;
@@ -755,20 +1431,20 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-color: #c9dbe4 !important;
-  background: #f3f8fb !important;
-  color: #2d6f8d !important;
+  min-height: 34px;
+  margin-left: auto;
+  border: 1px solid #c9dbe4;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #f3f8fb;
+  color: #2d6f8d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
 
-  small {
-    min-width: 18px;
-    border-radius: 999px;
-    padding: 0 5px;
-    background: #2d6f8d;
-    color: #fff;
-    font-size: 0.68rem;
-    font-weight: 800;
-    line-height: 18px;
-    text-align: center;
+  &:hover {
+    background: #e6f1f7;
   }
 }
 
@@ -810,8 +1486,14 @@
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 8px;
 
-  button {
+  > div {
     position: relative;
+  }
+
+  .eventPhotoOpen {
+    position: relative;
+    display: block;
+    width: 100%;
     overflow: hidden;
     aspect-ratio: 4 / 3;
     border: 1px solid #dce4e8;
@@ -839,6 +1521,31 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  .eventPhotoDelete {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(20, 28, 34, 0.62);
+    color: #fff;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: #c0262d;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
   }
 }
 
@@ -1112,6 +1819,85 @@
 }
 
 @media (max-width: 767px) {
+  .headerTitleRow h2,
+  .headerTitleRow:has(> h2:only-child),
+  .eyebrow,
+  .headerMeta:has(> .eyebrow:only-child) {
+    display: none;
+  }
+
+  .dateNavigator {
+    margin: 0.5rem;
+    padding: 4px 0;
+  }
+
+  // The shared event / task editor is full screen on phones.
+  .modalEventEditor {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: var(--app-viewport-height, 100dvh);
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+    border: 0;
+    border-radius: 0;
+    --editor-padding-x: 12px;
+    padding: 12px var(--editor-padding-x) 0;
+    transform: none;
+  }
+
+  .planBody {
+    --plan-body-padding-top: 0.5rem;
+    padding: var(--plan-body-padding-top) 0.5rem 0.5rem;
+  }
+
+  // Day timeline: vertical full-hour labels in a gutter inside the column,
+  // only full-hour lines, and the "now" line across the whole column.
+  .timeSlot > span {
+    top: 3px;
+    left: 2px;
+    width: auto;
+    background: none;
+    color: #8a9399;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 14px;
+    transform: rotate(180deg);
+    writing-mode: vertical-rl;
+  }
+
+  .timeSlot:not(.hourSlot),
+  :global(.timepage) .timeSlot:not(.hourSlot) {
+    border-top-color: transparent;
+  }
+
+  .currentTimeLine {
+    left: 0;
+  }
+
+  // Timed events: two rows per card — the date with its buttons, then the
+  // time across the full width.
+  .rangeCard .rangeCardRow:has(.rangeCardTime) {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .rangeCard .rangeCardDivider {
+    display: none;
+  }
+
+  .rangeCard .rangeCardTime {
+    order: 10;
+    flex: 1 1 100%;
+    border-top: 1px solid rgba(255, 255, 255, 0.28);
+    padding-top: 10px;
+
+    .nativeTimeInput {
+      flex: 1;
+      width: auto;
+    }
+  }
+
   .eventDateTimeRange {
     .timeSelect {
       display: none;
@@ -1168,7 +1954,11 @@
     height: 20px;
   }
 
-  .dateNavigator,
+  .dateNavigator {
+    margin-right: 14px;
+    margin-left: 14px;
+  }
+
   .summary,
   .planBody {
     padding-right: 14px;
@@ -1211,7 +2001,7 @@
 }
 
 .weekGrid {
-  --week-label-height: 34px;
+  --week-label-height: 42px;
   display: flex;
   align-items: start;
   gap: 12px;
@@ -1222,7 +2012,7 @@
 
 .weekTimeAxis {
   position: sticky;
-  z-index: 4;
+  z-index: 20;
   left: 0;
   flex: 0 0 52px;
   min-width: 52px;
@@ -1254,20 +2044,19 @@
     pointer-events: none;
   }
 
+  // Days with content take twice the width of empty days.
   &.hasEvents {
-    flex: 3 1 0;
-    min-width: 92px;
-  }
-
-  &.hasOverlaps {
-    flex: 6 1 0;
+    flex: 2 1 0;
   }
 
   &.isToday {
     background: #f9f6f6;
 
-    > h3,
-    .allDayColumn {
+    .weekStickyTop {
+      --sticky-top-bg: #f9f6f6;
+    }
+
+    > h3 {
       background: #f9f6f6;
     }
 
@@ -1279,14 +2068,15 @@
   > h3 {
     position: sticky;
     z-index: 3;
-    // Sticks at the scroll edge, not below planBody's top padding.
-    top: calc(-1 * var(--plan-body-padding-top));
+    // Sticks right below the custody bar (or the scroll edge without one).
+    top: calc(-1 * var(--plan-body-padding-top) + var(--custody-bar-offset, 0px));
     display: flex;
     align-items: baseline;
     justify-content: center;
     height: var(--week-label-height);
     gap: 6px;
     margin: 0;
+    padding-top: 8px;
     padding-bottom: 10px;
     background: #fff;
     box-shadow: 0 calc(-1 * var(--plan-body-padding-top)) 0 0 #fff;
@@ -1294,6 +2084,11 @@
     font-size: 0.78rem;
     line-height: 24px;
     text-transform: capitalize;
+
+    small {
+      color: #5f6d78;
+      font-size: 0.7rem;
+    }
 
     strong {
       color: #263d45;
@@ -1357,7 +2152,7 @@
   align-items: center;
   gap: 8px;
   min-height: 32px;
-  padding: 6px 8px 0;
+  padding: 6px 8px 0 0;
 }
 
 .timelineEventIcon {
@@ -1450,6 +2245,26 @@
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+}
+
+// Sum of the group's expenses on the event chip.
+.eventExpensesBadge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #e8f5ee;
+  color: #176e41;
+  font-size: 0.76rem;
+  font-weight: 750;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
   }
 }
 
@@ -1626,6 +2441,34 @@
     color: var(--tp-text);
   }
 
+  .headerDayRow {
+    .headerNavLabel {
+      color: var(--tp-text);
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .headerNavYear {
+      color: var(--tp-teal);
+      font-weight: 400;
+      letter-spacing: 0.1em;
+    }
+  }
+
+  .dayGroup > h3 {
+    color: var(--tp-text);
+
+    svg {
+      color: var(--tp-muted);
+    }
+
+    .dayGroupDay {
+      color: var(--tp-teal);
+      font-weight: 400;
+    }
+  }
+
   .eyebrow {
     color: var(--tp-muted);
   }
@@ -1713,6 +2556,34 @@
 
   .weekDay.isToday > h3 {
     box-shadow: 0 calc(-1 * var(--plan-body-padding-top)) 0 0 #1b2325;
+  }
+
+  .weekStickyTop {
+    --sticky-top-bg: var(--tp-plan-bg);
+  }
+
+  .weekDay.isToday .weekStickyTop {
+    --sticky-top-bg: #1b2325;
+  }
+
+  // Empty all-day cells stay transparent in the dark theme too.
+  .weekStickyTop .allDayColumn:empty,
+  .weekStickyTop .allDayLaneColumn {
+    background: transparent;
+  }
+
+  .allDayBar {
+    border-color: var(--tp-plan-line, #2a3537);
+    background: var(--tp-plan-bg);
+  }
+
+  .allDayBarLabel,
+  .allDayBarTitle {
+    color: var(--tp-text);
+  }
+
+  .weekTimeAxis .weekStickyTop {
+    background: var(--tp-plan-bg);
   }
 
   .allDayTimeline > span,

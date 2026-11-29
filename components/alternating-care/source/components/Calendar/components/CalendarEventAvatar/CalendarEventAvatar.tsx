@@ -1,29 +1,11 @@
-'use client';
+﻿'use client';
 
-import { CalendarEvent, CalendarEventType } from '@api/db/types';
+import { CalendarEvent } from '@api/db/types';
 import { Avatar } from '@mui/material';
 import { getTextColor } from '@utils/color';
+import { getEventTypeIcon } from '@utils/eventTypeIcons';
 import { PropsWithChildren } from 'react';
-import { BiTrip } from 'react-icons/bi';
-import { FaCampground } from 'react-icons/fa';
-import { IoMdCalendar } from 'react-icons/io';
-import {
-  MdAssignment,
-  MdBeachAccess,
-  MdCake,
-  MdCelebration,
-  MdLocalCafe,
-  MdLocalHospital,
-  MdLocalMovies,
-  MdMenuBook,
-  MdOutlineTaskAlt,
-  MdPhone,
-  MdRestaurant,
-  MdSchool,
-  MdShoppingCart,
-  MdSportsSoccer,
-  MdWork,
-} from 'react-icons/md';
+
 interface CalendarEventAvatarProps extends PropsWithChildren {
   event?: CalendarEvent;
   className?: string;
@@ -39,6 +21,8 @@ export default function CalendarEventAvatar(props: CalendarEventAvatarProps) {
     return;
   }
 
+  const Icon = getEventTypeIcon(event.type);
+
   return (
     <Avatar
       variant={variant}
@@ -49,108 +33,7 @@ export default function CalendarEventAvatar(props: CalendarEventAvatarProps) {
         background: `${event.style?.background}`,
       }}
     >
-      {event.type === CalendarEventType.Trip && (
-        <BiTrip color={getTextColor(event.style?.background)} size={iconSize} />
-      )}
-      {event.type === CalendarEventType.Medical && (
-        <MdLocalHospital
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Event && (
-        <IoMdCalendar
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Birthday && (
-        <MdCake color={getTextColor(event.style?.background)} size={iconSize} />
-      )}
-      {event.type === CalendarEventType.School && (
-        <MdSchool
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Camp && (
-        <FaCampground
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Culinary && (
-        <MdRestaurant
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Coffee && (
-        <MdLocalCafe
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Cinema && (
-        <MdLocalMovies
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Sport && (
-        <MdSportsSoccer
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Shopping && (
-        <MdShoppingCart
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Holiday && (
-        <MdCelebration
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Vacation && (
-        <MdBeachAccess
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Errands && (
-        <MdAssignment
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Tutoring && (
-        <MdMenuBook
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Work && (
-        <MdWork
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Phone && (
-        <MdPhone
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
-      {event.type === CalendarEventType.Todo && (
-        <MdOutlineTaskAlt
-          color={getTextColor(event.style?.background)}
-          size={iconSize}
-        />
-      )}
+      <Icon color={getTextColor(event.style?.background)} size={iconSize} />
     </Avatar>
   );
 }

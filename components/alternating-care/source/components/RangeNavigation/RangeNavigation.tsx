@@ -22,7 +22,8 @@ import {
 
 interface RangeNavigationProps {
   slowGranulation?: 'day' | 'week' | 'month';
-  fastGranulation?: 'day' | 'year';
+  /** `range` moves by the number of months currently in the range. */
+  fastGranulation?: 'day' | 'year' | 'range';
   count?: number;
   alignItems?: React.ComponentProps<typeof Stack>['itemsAlignment'];
   contentAlignment?: React.ComponentProps<typeof Stack>['contentAlignment'];
@@ -120,9 +121,25 @@ export const RangeNavigation = (props: RangeNavigationProps) => {
 
   const handleUpdateRange = (
     direction: 'back' | 'forward',
-    granular: 'month' | 'year' | 'week' | 'day',
+    granular: 'month' | 'year' | 'week' | 'day' | 'range',
     count: number
   ) => {
+    if (granular === 'range') {
+      const { monthCount } = normalizeCalendarRange(startDate, endDate);
+      const start = dayjs(startDate)
+        .startOf('month')
+        [direction === 'back' ? 'subtract' : 'add'](monthCount, 'month');
+      const newStart = start.format(dateFormat);
+      const newEnd = start
+        .add(monthCount - 1, 'month')
+        .endOf('month')
+        .format(dateFormat);
+      setParsedDates({ start: parseDate(newStart), end: parseDate(newEnd) });
+      updateQueryParam('startDate', newStart);
+      updateQueryParam('endDate', newEnd);
+      return;
+    }
+
     const newStartDate = dayjs(startDate)
       [direction === 'back' ? 'subtract' : 'add'](count, granular)
       .format(dateFormat);

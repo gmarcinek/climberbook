@@ -24,20 +24,26 @@ interface TimelineEventDialogProps {
   initialType?: CalendarEventType;
   /** Day the new event starts on (defaults to today). */
   initialDate?: string;
+  /** Last day of a new multi-day event (defaults to initialDate). */
+  initialEndDate?: string;
   /** Prefilled hours (minutes since midnight) for a new timed event. */
   initialStartTime?: number;
   initialEndTime?: number;
+  /** Where the form navigates after saving (defaults to the timeline). */
+  redirectAfterSave?: string;
   onClose: () => void;
   onSaved: (events?: CalendarEvent[]) => void;
 }
 
-/** Opens the same event editor modal as the calendar. */
+/** The one event / task editor modal, shared by every screen. */
 export const TimelineEventDialog = ({
   groupEvents,
   initialType,
   initialDate,
+  initialEndDate,
   initialStartTime,
   initialEndTime,
+  redirectAfterSave = '/alternating-care/timeline',
   onClose,
   onSaved,
 }: TimelineEventDialogProps) => {
@@ -46,12 +52,16 @@ export const TimelineEventDialog = ({
   const editedEvent = groupEvents[0];
   const initialDates = groupEvents.map((event) => event.date).sort();
   const today = initialDate ?? dayjs().format(dateFormat);
+  const lastDay =
+    initialEndDate && initialEndDate >= today ? initialEndDate : today;
   const [from, setFrom] = useState(initialDates[0] ?? today);
-  const [to, setTo] = useState(initialDates.at(-1) ?? today);
+  const [to, setTo] = useState(initialDates.at(-1) ?? lastDay);
   const [selection, setSelection] = useState<Set<string>>(
-    () => new Set(initialDates.length ? initialDates : [today]),
+    () => new Set(initialDates.length ? initialDates : datesBetween(today, lastDay)),
   );
-  const [isEndDateChosen, setIsEndDateChosen] = useState(Boolean(editedEvent));
+  const [isEndDateChosen, setIsEndDateChosen] = useState(
+    Boolean(editedEvent) || lastDay !== today,
+  );
   const [isDeleting, setIsDeleting] = useState(false);
 
   const setFormRange = (start: string, end: string) => {
@@ -102,7 +112,7 @@ export const TimelineEventDialog = ({
       newEventType={editedEvent ? undefined : initialType}
       draftStartTime={editedEvent ? undefined : initialStartTime}
       draftEndTime={editedEvent ? undefined : initialEndTime}
-      redirectAfterSave='/alternating-care/timeline'
+      redirectAfterSave={redirectAfterSave}
       modal
       isDeleting={isDeleting}
       onDelete={() => void removeEvent()}

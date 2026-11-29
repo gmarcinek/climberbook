@@ -4,6 +4,7 @@ import { CalendarEvent } from '@api/db/types';
 import { Calendar } from '@components/Calendar/Calendar';
 import {
   dateFormat,
+  DESKTOP_CALENDAR_MAX_MONTHS,
   normalizeCalendarRange,
 } from '@components/Calendar/Calendar.helpers';
 import { useVirtualizer } from '@tanstack/react-virtual';
@@ -36,6 +37,8 @@ interface CalendarGridProps {
     date: string,
     ignoreBounds?: boolean
   ) => Promise<CalendarEvent[] | void>;
+  /** Called once the measured column count settles and the range is final. */
+  onRangeSettled?: () => void;
 }
 
 const MONTHS_BEFORE = 6;
@@ -47,6 +50,8 @@ const SCROLL_IDLE_DELAY = 200;
 const DESKTOP_MONTH_MIN_WIDTH = 360;
 const DESKTOP_MONTH_GAP = 24;
 const DESKTOP_MONTH_MAX_COLUMNS = 5;
+// Months rendered on desktop: rows at least half visible in the viewport, capped.
+const DESKTOP_MAX_RENDERED_MONTHS = DESKTOP_CALENDAR_MAX_MONTHS;
 
 // Height of a month card: heading plus one row per calendar week (Monday-first).
 const estimateMonthHeight = (month: string) => {
@@ -65,6 +70,7 @@ export const CalendarGrid = (props: CalendarGridProps) => {
     selection,
     handlers,
     onMonthVisible,
+    onRangeSettled,
     isEventsVisible,
   } = props;
 
@@ -83,8 +89,13 @@ export const CalendarGrid = (props: CalendarGridProps) => {
   const [scrollMargin, setScrollMargin] = useState<number | null>(null);
   // Height of the sticky tab bar covering the top of the scroll container.
   const [stickyOffset, setStickyOffset] = useState(0);
-  const [desktopColumnCount, setDesktopColumnCount] = useState(1);
-  const autoExtendedRange = useRef(false);
+  // null until the container has been measured for the first time.
+  const [desktopColumnCount, setDesktopColumnCount] = useState<number | null>(null);
+  // Months that fit the scroll viewport (+1 row) for the measured layout.
+  const [desktopCapacity, setDesktopCapacity] = useState<number | null>(null);
+  // Capacity that stayed unchanged long enough to act on it; the
+  // surrounding panels (widgets, day plan) settle the layout in steps.
+  const [settledCapacity, setSettledCapacity] = useState<number | null>(null);
   const router = useRouter();
 
   const months = useMemo(
@@ -146,11 +157,11 @@ export const CalendarGrid = (props: CalendarGridProps) => {
     if (isMobileViewport) return;
     const grid = calendarGridRef.current;
     const container = grid?.parentElement;
-    if (!container) return;
+    if (!grid || !container) return;
 
     const updateColumns = () => {
-      const availableWidth =
-        container.getBoundingClientRect().width / cssZoom(container);
+      const zoom = cssZoom(container);
+      const availableWidth = container.getBoundingClientRect().width / zoom;
       const columns = Math.max(
         1,
         Math.min(
@@ -164,45 +175,86 @@ export const CalendarGrid = (props: CalendarGridProps) => {
       setDesktopColumnCount((current) =>
         current === columns ? current : columns
       );
+
+      // Rows that fully fit below the grid's top edge, plus one more row.
+      const viewport = grid.closest<HTMLElement>('[data-scroll-viewport]');
+      const slot = grid.querySelector<HTMLElement>('[data-care-month]');
+      if (!viewport || !slot) return;
+      const viewportRect = viewport.getBoundingClientRect();
+      const gridOffset =
+        grid.getBoundingClientRect().top - viewportRect.top + viewport.scrollTop;
+      const rowGap =
+        (parseFloat(getComputedStyle(grid).rowGap) || DESKTOP_MONTH_GAP) *
+        cssZoom(grid);
+      const rowHeight = slot.getBoundingClientRect().height;
+      if (rowHeight <= 0) return;
+      // Fully visible rows plus the next one only when at least half of it shows.
+      const visibleRows =
+        (viewportRect.height - gridOffset + rowGap) / (rowHeight + rowGap);
+      const fullRows = Math.floor(visibleRows);
+      const rows = Math.max(
+        1,
+        visibleRows - fullRows >= 0.5 ? fullRows + 1 : fullRows
+      );
+      // 4 columns → max 12, 5 columns → max 15 (never a partial 4th row).
+      const maxRows =
+        columns >= 4 ? 3 : Math.floor(DESKTOP_MAX_RENDERED_MONTHS / columns);
+      const capacity = Math.min(
+        DESKTOP_MAX_RENDERED_MONTHS,
+        columns * Math.min(rows, maxRows)
+      );
+      setDesktopCapacity((current) =>
+        current === capacity ? current : capacity
+      );
     };
 
     updateColumns();
     const observer = new ResizeObserver(updateColumns);
     observer.observe(container);
+    const viewport = grid.closest('[data-scroll-viewport]');
+    if (viewport) observer.observe(viewport);
     return () => observer.disconnect();
   }, [isMobileViewport]);
 
+  // Debounce: act on the capacity only after it stops changing.
   useEffect(() => {
-    if (isMobileViewport || !startDate || !endDate) return;
-    const monthCount = normalizeCalendarRange(startDate, endDate).monthCount;
-    const shouldExtend = desktopColumnCount === DESKTOP_MONTH_MAX_COLUMNS;
-    if (shouldExtend && monthCount === 12) {
-      autoExtendedRange.current = true;
-      const params = new URLSearchParams(window.location.search);
-      params.set(
-        'endDate',
-        dayjs(startDate)
-          .add(14, 'month')
-          .endOf('month')
-          .format(dateFormat)
-      );
-      router.replace(`${window.location.pathname}?${params.toString()}`);
-    } else if (!shouldExtend && autoExtendedRange.current && monthCount === 15) {
-      autoExtendedRange.current = false;
-      const params = new URLSearchParams(window.location.search);
-      params.set(
-        'endDate',
-        dayjs(startDate)
-          .add(11, 'month')
-          .endOf('month')
-          .format(dateFormat)
-      );
-      router.replace(`${window.location.pathname}?${params.toString()}`);
+    if (isMobileViewport || desktopCapacity === null) return;
+    const timer = window.setTimeout(
+      () => setSettledCapacity(desktopCapacity),
+      250,
+    );
+    return () => window.clearTimeout(timer);
+  }, [desktopCapacity, isMobileViewport]);
+
+  // Measure container → compute capacity → only then load months (once); the
+  // URL range is synced to the months that fit, so the range picker and the
+  // fast navigation step match what is rendered.
+  useEffect(() => {
+    if (isMobileViewport) {
+      onRangeSettled?.();
+      return;
     }
+    if (settledCapacity === null || !startDate || !endDate) return;
+    const monthCount = normalizeCalendarRange(startDate, endDate).monthCount;
+    if (monthCount !== settledCapacity) {
+      const params = new URLSearchParams(window.location.search);
+      params.set(
+        'endDate',
+        dayjs(startDate)
+          .add(settledCapacity - 1, 'month')
+          .endOf('month')
+          .format(dateFormat)
+      );
+      router.replace(`${window.location.pathname}?${params.toString()}`);
+      return;
+    }
+    // No correction needed: the URL range matches the measured capacity.
+    onRangeSettled?.();
   }, [
-    desktopColumnCount,
+    settledCapacity,
     endDate,
     isMobileViewport,
+    onRangeSettled,
     router,
     startDate,
   ]);
@@ -455,7 +507,7 @@ export const CalendarGrid = (props: CalendarGridProps) => {
         ref={calendarGridRef}
         style={
           {
-            '--desktop-calendar-columns': desktopColumnCount,
+            '--desktop-calendar-columns': desktopColumnCount ?? 1,
           } as CSSProperties
         }
       >

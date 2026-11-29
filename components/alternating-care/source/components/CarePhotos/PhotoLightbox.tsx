@@ -1,11 +1,28 @@
 'use client';
 
 import { useAppContext } from '@app/AppContext';
-import { CarePhoto, carePhotoUrl } from '@utils/carePhotos';
+import { CARE_EXPENSES_QUERY_KEY } from '@utils/careExpenses';
+import {
+  CARE_PHOTOS_QUERY_KEY,
+  CarePhoto,
+  carePhotoUrl,
+  deleteCarePhoto,
+} from '@utils/carePhotos';
+import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { Camera, ChevronLeft, ChevronRight, Clock3, MapPin, PencilLine, X } from 'lucide-react';
+import {
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  MapPin,
+  PencilLine,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { toast } from 'react-toastify';
 import styles from './carePhotos.module.scss';
 import { photoCategoryLabel } from './photoCategories';
 
@@ -94,9 +111,25 @@ interface PhotoLightboxProps {
 export const PhotoLightbox = ({ photos, startIndex, onClose, onEdit }: PhotoLightboxProps) => {
   const { language } = useAppContext();
   const isEnglish = language === 'en';
+  const queryClient = useQueryClient();
   const [index, setIndex] = useState(startIndex);
+  const [isDeleting, setIsDeleting] = useState(false);
   const photo = photos[index];
   const hasMany = photos.length > 1;
+
+  const remove = async () => {
+    if (!window.confirm(isEnglish ? 'Delete this photo?' : 'Usunąć to zdjęcie?')) return;
+    setIsDeleting(true);
+    try {
+      await deleteCarePhoto(photo.id);
+      await queryClient.invalidateQueries({ queryKey: CARE_PHOTOS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: CARE_EXPENSES_QUERY_KEY });
+      onClose();
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : String(cause), { type: 'error' });
+      setIsDeleting(false);
+    }
+  };
 
   const go = useCallback(
     (step: number) => setIndex((current) => (current + step + photos.length) % photos.length),
@@ -175,6 +208,15 @@ export const PhotoLightbox = ({ photos, startIndex, onClose, onEdit }: PhotoLigh
                 {isEnglish ? 'Edit' : 'Edytuj'}
               </button>
             )}
+            <button
+              type='button'
+              className={styles.lightboxDelete}
+              onClick={() => void remove()}
+              disabled={isDeleting}
+            >
+              <Trash2 size={15} aria-hidden />
+              {isEnglish ? 'Delete' : 'Usuń'}
+            </button>
           </div>
         </figcaption>
       </figure>

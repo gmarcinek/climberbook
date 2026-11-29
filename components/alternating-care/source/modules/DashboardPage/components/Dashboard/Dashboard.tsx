@@ -32,6 +32,12 @@ import {
 } from 'react';
 import { useCaregiverColors, useCaregivers } from '@utils/useCaregiverColors';
 import { caregiverBackground } from '@utils/caregiverColors';
+import {
+  careSubjectOf as careGroupSubject,
+  parseCareGroup,
+} from '@utils/careGroups';
+import { wardAvatarSubject } from '@utils/careWards';
+import { useCareAvatars } from '@utils/useCareAvatars';
 import { colorBlueGreen700, getTextColor } from '@utils/color';
 import { getEventTypeIcon } from '@utils/eventTypeIcons';
 import { createPortal } from 'react-dom';
@@ -71,6 +77,8 @@ interface DashboardProps {
     ignoreBounds?: boolean
   ) => Promise<CalendarEvent[] | void>;
   mobileView: DashboardMobileView;
+  /** Reported once the calendar grid settles on its final month range. */
+  onCalendarRangeSettled?: () => void;
 }
 
 export type DashboardMobileView = 'care' | 'calendar' | 'add';
@@ -106,10 +114,11 @@ const getDashboardWidth = () => {
 };
 
 export const Dashboard = (props: DashboardProps) => {
-  const { fetchEventsQuery, loadMonth, mobileView } = props;
+  const { fetchEventsQuery, loadMonth, mobileView, onCalendarRangeSettled } = props;
   const { user, language } = useAppContext();
   const { profile: otherParent } = useOtherParent();
   const { wards } = useCareWards();
+  const { getAvatar } = useCareAvatars();
   const userFirstName = user.name.trim().split(/\s+/)[0] || 'Moja';
   const { is1280 } = useBreakpoints();
   const [isMobileLayout, setIsMobileLayout] = useState(false);
@@ -171,6 +180,12 @@ export const Dashboard = (props: DashboardProps) => {
     careEdit.isActive &&
     ((!isMobileLayout) || mobileView === 'calendar');
   const isDayPlanVisible = is1280 && !isMobileLayout;
+  // Without the calendar grid (mobile care/add views) there is no measurement
+  // to wait for — release the events fetch right away.
+  const isCalendarGridRendered = !isMobileLayout || mobileView === 'calendar';
+  useEffect(() => {
+    if (!isCalendarGridRendered) onCalendarRangeSettled?.();
+  }, [isCalendarGridRendered, onCalendarRangeSettled]);
   const emptySelection = useMemo(() => new Set<string>(), []);
   const loadDayPlanRange = useCallback(
     (start: string, end: string) => {
@@ -383,17 +398,48 @@ export const Dashboard = (props: DashboardProps) => {
       event.groupId === CalendarEventType.Alternating ||
       event.groupId.startsWith('CARE:self:')
         ? selfSubject
-        : event.groupId.replace(/^CARE:/, ''),
+        : careGroupSubject(event.groupId, selfSubject),
     [selfSubject],
   );
   const isCalendarEventVisible = useCallback(
-    (event: CalendarEvent) =>
-      !hiddenCalendars.includes(
-        event.type === CalendarEventType.Alternating
-          ? careSubjectOf(event)
-          : EVENTS_CALENDAR_ID,
-      ),
-    [careSubjectOf, hiddenCalendars],
+    (event: CalendarEvent) => {
+      if (event.type !== CalendarEventType.Alternating) {
+        return !hiddenCalendars.includes(EVENTS_CALENDAR_ID);
+      }
+      if (hiddenCalendars.includes(careSubjectOf(event))) return false;
+      // Ward care follows its ward; shared care hides once every ward is hidden.
+      const wardId =
+        event.groupId === 'ALTERNATING'
+          ? null
+          : parseCareGroup(event.groupId)?.wardId;
+      if (wardId) return !hiddenCalendars.includes(`ward:${wardId}`);
+      return (
+        !wards.length ||
+        wards.some((ward) => !hiddenCalendars.includes(`ward:${ward.id}`))
+      );
+    },
+    [careSubjectOf, hiddenCalendars, wards],
+  );
+  const wardCalendarOptions = useMemo<CalendarOption[]>(
+    () =>
+      wards
+        .filter((ward) => ward.id)
+        .map((ward) => ({
+          id: `ward:${ward.id}`,
+          name: ward.name,
+          avatar: getAvatar('other', wardAvatarSubject(ward.id!)),
+        })),
+    [getAvatar, wards],
+  );
+  const visibleWardIds = useMemo(
+    () =>
+      wards
+        .map((ward) => ward.id)
+        .filter(
+          (id): id is string =>
+            Boolean(id) && !hiddenCalendars.includes(`ward:${id}`),
+        ),
+    [hiddenCalendars, wards],
   );
   const visibleEvents = useMemo(
     () => sortedEvents.filter(isCalendarEventVisible),
@@ -550,13 +596,13 @@ export const Dashboard = (props: DashboardProps) => {
       ) {
         continue;
       }
+      const groupSubject = careGroupSubject(event.groupId ?? '', 'self');
       const subjectId =
-        event.groupId === 'ALTERNATING' || event.groupId?.startsWith('CARE:self:')
+        event.groupId === 'ALTERNATING' || groupSubject.startsWith('self:')
           ? 'self'
-          : event.groupId?.startsWith('CARE:other:') ||
-              event.groupId === `CARE:${otherSubject}`
+          : groupSubject.startsWith('other:') || groupSubject === otherSubject
             ? 'other'
-            : event.groupId?.replace(/^CARE:/, '') ?? 'other';
+            : groupSubject;
       ownerByDate.set(event.date, subjectId);
       if (!groupBySubject.has(subjectId)) groupBySubject.set(subjectId, event.groupId);
     }
@@ -564,24 +610,18 @@ export const Dashboard = (props: DashboardProps) => {
     ownerByDate.forEach((subjectId) =>
       counts.set(subjectId, (counts.get(subjectId) ?? 0) + 1)
     );
-    // Days without any care entry are shown separately, not as the other parent's.
-    const unassigned = days - ownerByDate.size;
-    if (unassigned > 0) counts.set('unassigned', unassigned);
     const nameOf = (subjectId: string) =>
       subjectId === 'self'
         ? `Opieka ${userFirstName}`
         : subjectId === 'other'
           ? otherParent.name || 'Drugi rodzic'
-          : subjectId === 'unassigned'
-            ? 'Bez opieki'
-            : savedCaregivers.find((item) => item.subjectId === subjectId)
-                ?.name || 'Opiekun';
+          : savedCaregivers.find((item) => item.subjectId === subjectId)
+              ?.name || 'Opiekun';
     const selfColor =
       Object.entries(caregiverColors).find(([key]) => key.startsWith('self:'))?.[1] ??
       colorBlueGreen700;
     const colorOf = (subjectId: string) => {
       if (subjectId === 'self') return selfColor;
-      if (subjectId === 'unassigned') return '#c3cbd0';
       const groupId = groupBySubject.get(subjectId);
       return groupId ? caregiverBackground(groupId, caregiverColors) : '#9b8d9b';
     };
@@ -609,6 +649,7 @@ export const Dashboard = (props: DashboardProps) => {
   const dayPlanPanel = (
     <DayPlanPanel
       events={filteredEvents}
+      initialRange='week'
       selectedDates={selection}
       planWidth={planWidth}
       onChangeWidth={changePlanWidth}
@@ -627,6 +668,10 @@ export const Dashboard = (props: DashboardProps) => {
       allowPastNavigation
       onVisibleRangeChange={loadDayPlanRange}
       weekListView
+      hideMonthRange
+      hideSelectionInfo
+      dayAddActions
+      visibleWardIds={visibleWardIds}
       modalEventEditor
     />
   );
@@ -752,6 +797,7 @@ export const Dashboard = (props: DashboardProps) => {
             <div className={styles.desktopOnly}>
               <CalendarSettingsSection
                 calendars={calendarOptions}
+                wards={wardCalendarOptions}
                 hiddenCalendars={hiddenCalendars}
                 onHiddenCalendarsChange={setHiddenCalendars}
               />
@@ -818,6 +864,7 @@ export const Dashboard = (props: DashboardProps) => {
                 isEventsVisible={false}
                 selection={isCareEditActive ? emptySelection : selection}
                 onMonthVisible={loadMonth}
+                onRangeSettled={onCalendarRangeSettled}
               />
             </div>
           </div>
@@ -828,20 +875,18 @@ export const Dashboard = (props: DashboardProps) => {
             <CareSummary upcomingCount={11} endDate={endDate} />
           </div>
         )}
-        {isMobileLayout && mobileView === 'add' && (
-          <div className={styles.mobileAddView}>
-            <MobileEventForm
-              onSuccess={() => {
-                void fetchEventsQuery.refetch();
-                void queryClient.invalidateQueries({
-                  queryKey: ['careUpcoming'],
-                });
-                void queryClient.invalidateQueries({
-                  queryKey: ['careTodos'],
-                });
-              }}
-            />
-          </div>
+        {mobileView === 'add' && (
+          <MobileEventForm
+            onSuccess={() => {
+              void fetchEventsQuery.refetch();
+              void queryClient.invalidateQueries({
+                queryKey: ['careUpcoming'],
+              });
+              void queryClient.invalidateQueries({
+                queryKey: ['careTodos'],
+              });
+            }}
+          />
         )}
         {dayDetails &&
           typeof document !== 'undefined' &&
@@ -889,11 +934,7 @@ export const Dashboard = (props: DashboardProps) => {
                     )}
                   </span>
                 ))
-              ) : (
-                <span className={styles.dayDetailsCare}>
-                  {language === 'en' ? 'No care assigned' : 'Bez przypisanej opieki'}
-                </span>
-              )}
+              ) : null}
               {dayDetails.events.length > 0 && (
                 <>
                   <span className={styles.dayDetailsLabel}>

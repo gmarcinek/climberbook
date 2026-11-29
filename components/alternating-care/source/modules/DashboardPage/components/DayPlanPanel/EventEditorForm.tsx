@@ -5,12 +5,27 @@ import { useAppContext } from '@app/AppContext';
 import { Select } from '@/components/climberbook/common/FormControls';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
-import { CalendarDays, Camera, Clock3, Trash2, X } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { CalendarDays, Camera, Clock3, Plus, Trash2, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PhotoUploadDialog } from '@components/CarePhotos/PhotoUploadDialog';
 import { PhotoLightbox } from '@components/CarePhotos/PhotoLightbox';
-import { CARE_PHOTOS_QUERY_KEY, carePhotoUrl, listCarePhotos } from '@utils/carePhotos';
+import { ExpenseListEditor } from '@components/Expenses/ExpenseListEditor';
+import {
+  CARE_PHOTOS_QUERY_KEY,
+  carePhotoUrl,
+  deleteCarePhoto,
+  listCarePhotos,
+} from '@utils/carePhotos';
+import {
+  CARE_EXPENSES_QUERY_KEY,
+  ExpenseDraft,
+  expensePayloads,
+  listCareExpenses,
+  syncCareExpenses,
+  toExpenseDraft,
+  validateExpenseDrafts,
+} from '@utils/careExpenses';
 import { toast } from 'react-toastify';
 import { DashboardEventForm } from '../DashboardEventForm/DashboardEventForm';
 import { isScatteredSelection } from '../DashboardEventForm/useDashboardEventForm';
@@ -91,6 +106,54 @@ export function EventEditorForm({
     enabled: Boolean(photoGroupId),
   });
   const photoCount = photosQuery.data?.length ?? 0;
+  const queryClient = useQueryClient();
+  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const removePhoto = async (id: string) => {
+    if (!window.confirm(isPolish ? 'Usunąć to zdjęcie?' : 'Delete this photo?')) return;
+    setDeletingPhotoId(id);
+    try {
+      await deleteCarePhoto(id);
+      await queryClient.invalidateQueries({ queryKey: CARE_PHOTOS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: CARE_EXPENSES_QUERY_KEY });
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : String(cause), { type: 'error' });
+    } finally {
+      setDeletingPhotoId(null);
+    }
+  };
+  const isTodo = (editingEvent?.type ?? newEventType) === CalendarEventType.Todo;
+  const expensesQuery = useQuery({
+    queryKey: [...CARE_EXPENSES_QUERY_KEY, 'group', photoGroupId],
+    queryFn: () => listCareExpenses({ groupId: photoGroupId }),
+    enabled: Boolean(photoGroupId),
+  });
+  // null = untouched; stored expenses are only rewritten after an edit.
+  const [expenseDrafts, setExpenseDrafts] = useState<ExpenseDraft[] | null>(null);
+  // In the event form the event is the base: stored own dates are dropped.
+  const expenses =
+    expenseDrafts ??
+    (expensesQuery.data ?? []).map((expense) => ({
+      ...toExpenseDraft(expense, formStartDate),
+      dateMode: 'event' as const,
+    }));
+  const areExpensesReady = !photoGroupId || expensesQuery.isSuccess;
+  const validateExpenses = () => {
+    const error = validateExpenseDrafts(expenses, !isPolish);
+    if (error) toast(error, { type: 'info' });
+    return !error;
+  };
+  const saveExpenses = async (groupId: string | undefined) => {
+    if (!groupId || isTodo || expenseDrafts === null) return;
+    try {
+      await syncCareExpenses(
+        { groupId },
+        expensePayloads(expenseDrafts, { groupId, fallbackDate: formStartDate }),
+      );
+    } catch (cause) {
+      toast(cause instanceof Error ? cause.message : String(cause), { type: 'error' });
+    }
+    await queryClient.invalidateQueries({ queryKey: CARE_EXPENSES_QUERY_KEY });
+  };
   const selectedDaysLabel = (count: number) =>
     isPolish
       ? `${count} ${count === 1 ? 'dzień' : 'dni'}`
@@ -120,13 +183,9 @@ export function EventEditorForm({
                 ? isPolish
                   ? 'Nowe zadanie'
                   : 'New task'
-                : newEventType === CalendarEventType.Expense
-                    ? isPolish
-                      ? 'Nowy wydatek'
-                      : 'New expense'
-                    : isPolish
-                      ? 'Nowe wydarzenie'
-                      : 'New event'}
+                : isPolish
+                  ? 'Nowe wydarzenie'
+                  : 'New event'}
           </strong>
         </div>
         <DashboardEventForm
@@ -149,61 +208,85 @@ export function EventEditorForm({
           preserveGroupId={Boolean(editingEvent)}
           submitLabel={
             editingEvent
-              ? 'Zapisz wydarzenie'
+              ? 'Zapisz zmiany'
               : newEventType === CalendarEventType.Todo
                 ? 'Dodaj zadanie'
-                : newEventType === CalendarEventType.Expense
-                    ? 'Dodaj wydatek'
-                    : 'Dodaj wydarzenie'
+                : 'Dodaj event'
           }
           staticLayout
           twoColumn
           hideCancel
           hideSelectionSummary={modal}
+          beforeSubmit={isTodo ? undefined : validateExpenses}
+          beforeVisibility={
+            isTodo ? undefined : areExpensesReady ? (
+              <ExpenseListEditor
+                value={expenses}
+                onChange={setExpenseDrafts}
+                defaultDate={formStartDate}
+                hasEvent
+              />
+            ) : (
+              <p>{isPolish ? 'Wczytywanie wydatków…' : 'Loading expenses…'}</p>
+            )
+          }
           afterFields={
-            photoCount > 0 ? (
+            <>
+              {photoGroupId ? (
               <section className={styles.eventPhotos}>
                 <h3>
                   <Camera size={18} aria-hidden />
                   {isPolish ? 'Zdjęcia z wydarzenia' : 'Event photos'}
-                  <small>{photoCount}</small>
+                  {photoCount > 0 && <small>{photoCount}</small>}
+                  <button
+                    type="button"
+                    className={styles.addPhotos}
+                    onClick={() => setIsUploadOpen(true)}
+                    title={isPolish ? 'Dodaj zdjęcia do wydarzenia' : 'Add photos to the event'}
+                  >
+                    <Plus size={15} aria-hidden />
+                    {isPolish ? 'Dodaj zdjęcia' : 'Add photos'}
+                  </button>
                 </h3>
+                {photoCount > 0 && (
                 <div className={styles.eventPhotoGrid}>
                   {photosQuery.data?.map((photo, index) => (
-                    <button
-                      key={photo.id}
-                      type="button"
-                      onClick={() => setLightboxPhotoIndex(index)}
-                      aria-label={
-                        photo.description ||
-                        (isPolish ? `Otwórz zdjęcie ${index + 1}` : `Open photo ${index + 1}`)
-                      }
-                    >
-                      <img
-                        src={carePhotoUrl(photo.id)}
-                        alt={photo.description}
-                        loading="lazy"
-                      />
-                    </button>
+                    <div key={photo.id}>
+                      <button
+                        type="button"
+                        className={styles.eventPhotoOpen}
+                        onClick={() => setLightboxPhotoIndex(index)}
+                        aria-label={
+                          photo.description ||
+                          (isPolish ? `Otwórz zdjęcie ${index + 1}` : `Open photo ${index + 1}`)
+                        }
+                      >
+                        <img
+                          src={carePhotoUrl(photo.id)}
+                          alt={photo.description}
+                          loading="lazy"
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.eventPhotoDelete}
+                        onClick={() => void removePhoto(photo.id)}
+                        disabled={deletingPhotoId === photo.id}
+                        aria-label={isPolish ? 'Usuń zdjęcie' : 'Delete photo'}
+                        title={isPolish ? 'Usuń zdjęcie' : 'Delete photo'}
+                      >
+                        <Trash2 size={15} aria-hidden />
+                      </button>
+                    </div>
                   ))}
                 </div>
+                )}
               </section>
-            ) : null
+              ) : null}
+            </>
           }
           footerActions={
             <div className={styles.editorHeaderActions}>
-              {editingEvent && editingEvent.type !== CalendarEventType.Todo && (
-                <button
-                  type="button"
-                  className={styles.addPhotos}
-                  onClick={() => setIsUploadOpen(true)}
-                  title={isPolish ? 'Dodaj zdjęcia do wydarzenia' : 'Add photos to the event'}
-                >
-                  <Camera size={15} aria-hidden />
-                  {isPolish ? 'Zdjęcia' : 'Photos'}
-                  {photoCount > 0 && <small>{photoCount}</small>}
-                </button>
-              )}
               {editingEvent && (
                 <button
                   type="button"
@@ -481,7 +564,8 @@ export function EventEditorForm({
             );
           }}
           onCancel={onClose}
-          onSuccess={(events) => {
+          onSuccess={async (events) => {
+            await saveExpenses(events?.[0]?.groupId);
             onClose();
             onSaved(events);
           }}

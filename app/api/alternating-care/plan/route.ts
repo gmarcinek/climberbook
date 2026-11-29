@@ -1,4 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import {
+  applyCareAssignments,
+  CareEventValidationError,
+  type CareAssignment,
+} from '@/lib/server/care-event-range-repository';
 import { getExperimentalActorId } from '@/lib/server/experimental-actor';
 import { queryPostgres, withPostgresTransaction } from '@/lib/server/postgres';
 import { caregiverBackground } from '@utils/caregiverColors';
@@ -8,16 +12,6 @@ export const runtime = 'nodejs';
 type Phase = {
   caregiverId: string;
   days: number;
-};
-type CareRangeRow = {
-  id: string;
-  group_id: string;
-  start_date: string;
-  end_date: string;
-  issuer: string;
-  name: string;
-  description: string;
-  style: Record<string, unknown>;
 };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,6 +56,7 @@ export async function PUT(request: Request) {
     startDate?: string;
     endDate?: string;
     phases?: Phase[];
+    wardIds?: unknown[];
   };
   if (
     !body.startDate ||
@@ -97,7 +92,6 @@ export async function PUT(request: Request) {
       Date.parse(`${startDate}T00:00:00Z`)) /
       86_400_000
   ) + 1;
-  const endExclusive = addDays(endDate, 1);
   if (days < 1 || days > 3660) {
     return Response.json(
       { error: 'Zakres planu może mieć od 1 dnia do 10 lat.' },
@@ -109,7 +103,11 @@ export async function PUT(request: Request) {
   if (cycleDays < 1) {
     return Response.json({ error: 'Cykl jest pusty.' }, { status: 400 });
   }
-  const assignments = new Map<string, { name: string; dates: string[] }>();
+  const wardIds = Array.isArray(body.wardIds)
+    ? [...new Set(body.wardIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0))]
+    : [];
+  const scopes: Array<string | null> = wardIds.length ? wardIds : [null];
+  const assignments: CareAssignment[] = [];
   for (let offset = 0; offset < days; offset += 1) {
     const date = addDays(startDate, offset);
     let cycleOffset = offset % cycleDays;
@@ -119,124 +117,44 @@ export async function PUT(request: Request) {
         cycleOffset -= item.days;
         return false;
       }) ?? phases[0];
-    const assignment = assignments.get(phase.caregiverId) ?? {
-      name: phase.caregiverId,
-      dates: [],
-    };
-    assignment.dates.push(date);
-    assignments.set(phase.caregiverId, assignment);
+    for (const wardId of scopes) {
+      assignments.push({
+        date,
+        subjectId: phase.caregiverId,
+        wardId,
+        style: {
+          background: phase.caregiverId.startsWith('self:')
+            ? undefined
+            : caregiverBackground(phase.caregiverId),
+          color: '#ffffff',
+        } as CareAssignment['style'],
+      });
+    }
   }
 
-  await withPostgresTransaction(async (client) => {
-    await client.query(
-      `
-        insert into care_plans(owner_user_id, start_date, end_date, phases)
-        values ($1, $2, $3, $4::jsonb)
-        on conflict (owner_user_id)
-        do update set
-          start_date = excluded.start_date,
-          end_date = excluded.end_date,
-          phases = excluded.phases,
-          updated_at = now()
-      `,
-      [
-        actorId,
-        startDate,
-        endDate,
-        JSON.stringify(phases),
-      ]
-    );
-    const overlaps = await client.query<CareRangeRow>(
-      `select id, group_id, start_date, end_date, issuer, name, description, style
-       from care_event_ranges
-       where owner_user_id = $1
-         and (group_id = 'ALTERNATING' or group_id like 'CARE:%')
-         and start_date < $3::date
-         and end_date > $2::date
-       for update`,
-      [actorId, startDate, endExclusive]
-    );
-    for (const row of overlaps.rows) {
-      await client.query('delete from care_event_ranges where id = $1', [row.id]);
-      if (row.start_date < startDate) {
-        await client.query(
-          `insert into care_event_ranges(
-             id, owner_user_id, group_id, start_date, end_date,
-             event_type, issuer, name, description, style
-           ) values ($1, $2, $3, $4, $5, 'ALTERNATING', $6, $7, $8, $9)`,
-          [
-            randomUUID(),
-            actorId,
-            row.group_id,
-            row.start_date,
-            startDate,
-            row.issuer,
-            row.name,
-            row.description,
-            row.style,
-          ]
-        );
-      }
-      if (row.end_date > endExclusive) {
-        await client.query(
-          `insert into care_event_ranges(
-             id, owner_user_id, group_id, start_date, end_date,
-             event_type, issuer, name, description, style
-           ) values ($1, $2, $3, $4, $5, 'ALTERNATING', $6, $7, $8, $9)`,
-          [
-            randomUUID(),
-            actorId,
-            row.group_id,
-            endExclusive,
-            row.end_date,
-            row.issuer,
-            row.name,
-            row.description,
-            row.style,
-          ]
-        );
-      }
+  try {
+    await withPostgresTransaction(async (client) => {
+      await client.query(
+        `
+          insert into care_plans(owner_user_id, start_date, end_date, phases)
+          values ($1, $2, $3, $4::jsonb)
+          on conflict (owner_user_id)
+          do update set
+            start_date = excluded.start_date,
+            end_date = excluded.end_date,
+            phases = excluded.phases,
+            updated_at = now()
+        `,
+        [actorId, startDate, endDate, JSON.stringify(phases)]
+      );
+      await applyCareAssignments(client, actorId, assignments);
+    });
+  } catch (error) {
+    if (error instanceof CareEventValidationError) {
+      return Response.json({ error: error.message }, { status: 400 });
     }
-
-    for (const [subjectId, assignment] of assignments) {
-      const dates = [...assignment.dates].sort();
-      let rangeStart = dates[0];
-      let previous = dates[0];
-      for (let index = 1; index <= dates.length; index += 1) {
-        const next = dates[index];
-        if (next && addDays(previous, 1) === next) {
-          previous = next;
-          continue;
-        }
-        await client.query(
-          `insert into care_event_ranges(
-             id, owner_user_id, group_id, start_date, end_date,
-             event_type, issuer, name, description, style
-           )
-           values ($1, $2, $3, $4, $5, 'ALTERNATING', $6, $7, '', $8::jsonb)`,
-          [
-            randomUUID(),
-            actorId,
-            `CARE:${subjectId}`,
-            rangeStart,
-            addDays(previous, 1),
-            subjectId,
-            subjectId,
-            JSON.stringify({
-              background: subjectId.startsWith('self:')
-                ? undefined
-                : caregiverBackground(subjectId),
-              color: '#ffffff',
-            }),
-          ]
-        );
-        if (next) {
-          rangeStart = next;
-          previous = next;
-        }
-      }
-    }
-  });
+    throw error;
+  }
 
   return Response.json({ ok: true });
 }

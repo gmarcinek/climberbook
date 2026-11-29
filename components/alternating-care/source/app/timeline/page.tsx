@@ -10,15 +10,25 @@ import type { PhotoEventOption } from '@components/CarePhotos/PhotoUploadDialog'
 import { PhotoEditDialog, PhotoWaitingRoom } from '@components/CarePhotos/PhotoWaitingRoom';
 import { PhotoLightbox } from '@components/CarePhotos/PhotoLightbox';
 import { photoCategoryLabel } from '@components/CarePhotos/photoCategories';
+import { ExpenseDialog } from '@components/Expenses/ExpenseDialog';
 import { getEventTypeColor } from '@modules/DashboardPage/components/DashboardEventForm/eventTypeColors';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { caregiverBackground } from '@utils/caregiverColors';
+import { careSubjectOf } from '@utils/careGroups';
 import {
   CARE_PHOTOS_QUERY_KEY,
   CarePhoto,
   carePhotoUrl,
   listCarePhotos,
 } from '@utils/carePhotos';
+import {
+  CARE_EXPENSES_QUERY_KEY,
+  CareExpense,
+  formatAmount,
+  formatTotals,
+  listCareExpenses,
+  minutesToTime,
+} from '@utils/careExpenses';
 import { colorBlueGreen700, getTextColor } from '@utils/color';
 import { getEventTypeIcon } from '@utils/eventTypeIcons';
 import { useCaregiverColors, useCaregivers } from '@utils/useCaregiverColors';
@@ -51,13 +61,14 @@ const windowStart = (end: string) =>
   dayjs(end).subtract(WINDOW_MONTHS, 'month').add(1, 'day').format(DATE_FORMAT);
 const TASK_COLOR = '#5f7f8c';
 const PHOTO_COLOR = '#d98a1c';
+const EXPENSE_COLOR = getEventTypeColor(CalendarEventType.Expense);
 const HIDDEN_TYPES = [
   CalendarEventType.Alternating,
   CalendarEventType.Offset,
   CalendarEventType.Todo,
 ];
 
-type BlockKind = 'care' | 'event' | 'task' | 'photo';
+type BlockKind = 'care' | 'event' | 'task' | 'photo' | 'expense';
 
 type TimelineBlock = {
   key: string;
@@ -70,6 +81,9 @@ type TimelineBlock = {
   color: string;
   description?: string;
   event?: CalendarEvent;
+  expense?: CareExpense;
+  /** Amounts shown on the block: the expense itself or an event's expenses. */
+  expenses?: CareExpense[];
   photos: CarePhoto[];
   searchText: string;
 };
@@ -96,12 +110,6 @@ const normalize = (value: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/ł/g, 'l');
 
-const formatAmount = (amount: number, language: string) =>
-  new Intl.NumberFormat(language === 'en' ? 'en-GB' : 'pl-PL', {
-    style: 'currency',
-    currency: 'PLN',
-  }).format(amount);
-
 // Extra words each event type can be found by, besides its label.
 const TYPE_SEARCH_WORDS: Partial<Record<CalendarEventType, string>> = {
   [CalendarEventType.Event]: 'wydarzenie event',
@@ -121,6 +129,10 @@ const TYPE_SEARCH_WORDS: Partial<Record<CalendarEventType, string>> = {
   [CalendarEventType.Tutoring]: 'korepetycje nauka tutoring',
   [CalendarEventType.Work]: 'praca delegacja work',
   [CalendarEventType.Phone]: 'telefon rozmowa phone call',
+  [CalendarEventType.Party]: 'impreza zabawa urodzinki party',
+  [CalendarEventType.Culture]: 'kultura teatr muzeum koncert wystawa culture theatre museum concert',
+  [CalendarEventType.Outing]: 'wyjście spacer plac zabaw outing walk',
+  [CalendarEventType.Extracurricular]: 'zajęcia dodatkowe kółko warsztaty activities class',
   [CalendarEventType.Expense]: 'wydatek koszt płatność zapłata expense payment',
 };
 
@@ -139,6 +151,7 @@ export default function TimelinePage() {
     initialType?: CalendarEventType;
   } | null>(null);
   const [photoUpload, setPhotoUpload] = useState<{ groupId?: string } | null>(null);
+  const [expenseDialog, setExpenseDialog] = useState<{ expense?: CareExpense } | null>(null);
   const [editedPhoto, setEditedPhoto] = useState<CarePhoto | null>(null);
   const [gallery, setGallery] = useState<{ photos: CarePhoto[]; index: number } | null>(null);
   const [tab, setTab] = useState<'timeline' | 'waiting'>('timeline');
@@ -150,7 +163,7 @@ export default function TimelinePage() {
     const add = url.searchParams.get('add');
     if (!add) return;
     if (add === 'event') setEventDialog({ groupEvents: [], initialType: CalendarEventType.Event });
-    if (add === 'expense') setEventDialog({ groupEvents: [], initialType: CalendarEventType.Expense });
+    if (add === 'expense') setExpenseDialog({});
     if (add === 'photos') setPhotoUpload({});
     url.searchParams.delete('add');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
@@ -195,6 +208,10 @@ export default function TimelinePage() {
   const todosQuery = useQuery({
     queryKey: ['careTodos'],
     queryFn: () => listCareEvents({ type: CalendarEventType.Todo }),
+  });
+  const expensesQuery = useQuery({
+    queryKey: [...CARE_EXPENSES_QUERY_KEY, 'all'],
+    queryFn: () => listCareExpenses(),
   });
   const photosQuery = useInfiniteQuery({
     queryKey: [...CARE_PHOTOS_QUERY_KEY, 'confirmed', today, earliest],
@@ -245,6 +262,7 @@ export default function TimelinePage() {
   const refreshEvents = () => {
     void queryClient.invalidateQueries({ queryKey: ['careTimeline'] });
     void queryClient.invalidateQueries({ queryKey: ['careTodos'] });
+    void queryClient.invalidateQueries({ queryKey: CARE_EXPENSES_QUERY_KEY });
     void queryClient.invalidateQueries({ queryKey: [...CARE_PHOTOS_QUERY_KEY, 'timelineStart'] });
   };
 
@@ -262,7 +280,7 @@ export default function TimelinePage() {
       event.groupId === CalendarEventType.Alternating ||
       event.groupId.startsWith('CARE:self:')
         ? selfSubject
-        : event.groupId.replace(/^CARE:/, '');
+        : careSubjectOf(event.groupId, selfSubject);
     const nameOf = (subjectId: string) =>
       subjectId === selfSubject
         ? user.name || (isEnglish ? 'Me' : 'Ja')
@@ -321,6 +339,18 @@ export default function TimelinePage() {
       photosByGroup.set(photo.groupId, [...(photosByGroup.get(photo.groupId) ?? []), photo]);
     });
 
+    const expenses = expensesQuery.data ?? [];
+    const expensesByGroup = new Map<string, CareExpense[]>();
+    expenses.forEach((expense) => {
+      if (!expense.groupId) return;
+      expensesByGroup.set(expense.groupId, [
+        ...(expensesByGroup.get(expense.groupId) ?? []),
+        expense,
+      ]);
+    });
+    const expenseSearchText = (items: CareExpense[]) =>
+      items.map((expense) => `${expense.name} ${expense.description} ${expense.amount}`).join(' ');
+
     const eventsByGroup = new Map<string, CalendarEvent[]>();
     events
       .filter((event) => !HIDDEN_TYPES.includes(event.type))
@@ -332,8 +362,9 @@ export default function TimelinePage() {
     eventsByGroup.forEach((groupEvents, groupId) => {
       toRuns(groupEvents.map((event) => event.date)).forEach((run, runIndex) => {
         const event = groupEvents.find((item) => item.date === run.start) ?? groupEvents[0];
-        // Photos of the event are shown once, on its first run.
+        // Photos and expenses of the event are shown once, on its first run.
         const groupPhotos = runIndex === 0 ? photosByGroup.get(groupId) ?? [] : [];
+        const groupExpenses = runIndex === 0 ? expensesByGroup.get(groupId) ?? [] : [];
         if (groupPhotos.length) attachedGroups.add(groupId);
         eventBlocks.push({
           key: `${groupId}|${run.start}`,
@@ -344,6 +375,7 @@ export default function TimelinePage() {
           color: event.style?.background ?? getEventTypeColor(event.type),
           description: event.description,
           event,
+          expenses: groupExpenses,
           photos: groupPhotos,
           searchText: normalize(
             [
@@ -351,7 +383,9 @@ export default function TimelinePage() {
               event.description,
               photoCategoryLabel(event.type, language),
               TYPE_SEARCH_WORDS[event.type],
-              event.style?.amount,
+              groupExpenses.length
+                ? `${expenseSearchText(groupExpenses)} ${TYPE_SEARCH_WORDS[CalendarEventType.Expense]}`
+                : '',
               ...groupPhotos.map(
                 (photo) =>
                   `${photo.description} ${photoCategoryLabel(photo.category, language)} ${photo.place} ${photo.country}`,
@@ -423,9 +457,36 @@ export default function TimelinePage() {
       },
     );
 
+    // Expenses with their own date; the rest are only summed on their event.
+    const eventNameByGroup = new Map(
+      events.map((event) => [event.groupId, event.name || event.type] as const),
+    );
+    const expenseBlocks: TimelineBlock[] = expenses
+      .filter((expense) => expense.date && expense.date <= today)
+      .map((expense) => {
+        const eventName = expense.groupId ? eventNameByGroup.get(expense.groupId) : undefined;
+        const receipt = photos.filter((photo) => photo.id === expense.photoId);
+        const label = expense.name || (isEnglish ? 'Expense' : 'Wydatek');
+        return {
+          key: `expense|${expense.id}`,
+          kind: 'expense' as const,
+          start: expense.date!,
+          end: expense.date!,
+          label,
+          color: EXPENSE_COLOR,
+          description: eventName,
+          expense,
+          expenses: [expense],
+          photos: receipt,
+          searchText: normalize(
+            `${expenseSearchText([expense])} ${eventName ?? ''} ${TYPE_SEARCH_WORDS[CalendarEventType.Expense]}`,
+          ),
+        };
+      });
+
     // Newest first, all blocks in one stream; care before events on the same day.
-    const order: Record<BlockKind, number> = { care: 0, event: 1, task: 2, photo: 3 };
-    return [...careBlocks, ...eventBlocks, ...taskBlocks, ...photoBlocks].sort(
+    const order: Record<BlockKind, number> = { care: 0, event: 1, expense: 2, task: 3, photo: 4 };
+    return [...careBlocks, ...eventBlocks, ...expenseBlocks, ...taskBlocks, ...photoBlocks].sort(
       (left, right) =>
         right.end.localeCompare(left.end) ||
         right.start.localeCompare(left.start) ||
@@ -433,6 +494,7 @@ export default function TimelinePage() {
     );
   }, [
     caregiverColors,
+    expensesQuery.data,
     loadedEvents,
     isEnglish,
     language,
@@ -599,9 +661,45 @@ export default function TimelinePage() {
       );
     }
 
+    if (block.kind === 'expense') {
+      const expense = block.expense!;
+      const when = [
+        formatDates(block),
+        expense.time !== null ? minutesToTime(expense.time) : '',
+        block.description ?? '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      return (
+        <div
+          className={styles.eventBlock}
+          data-kind={block.kind}
+          title={`${block.label} · ${when}`}
+          role='button'
+          tabIndex={0}
+          onClick={() => setExpenseDialog({ expense })}
+          onKeyDown={(keyEvent) => {
+            if (keyEvent.key === 'Enter') setExpenseDialog({ expense });
+          }}
+        >
+          <span className={styles.eventIcon} aria-hidden>
+            <Wallet size={14} />
+          </span>
+          <span className={styles.blockText}>
+            <strong>{block.label}</strong>
+            <small>{when}</small>
+            {renderThumbnails(block)}
+          </span>
+          <span className={styles.blockDays}>
+            <strong>{formatAmount(expense.amount, expense.currency, language)}</strong>
+          </span>
+        </div>
+      );
+    }
+
     const event = block.event!;
     const Icon = block.kind === 'task' ? CheckCircle2 : getEventTypeIcon(event.type);
-    const amount = event.type === CalendarEventType.Expense ? event.style?.amount : undefined;
+    const amount = block.expenses?.length ? formatTotals(block.expenses, language) : undefined;
     return (
       <div
         className={styles.eventBlock}
@@ -642,7 +740,7 @@ export default function TimelinePage() {
         )}
         {amount !== undefined ? (
           <span className={styles.blockDays}>
-            <strong>{formatAmount(amount, language)}</strong>
+            <strong>{amount}</strong>
           </span>
         ) : (
           block.kind === 'event' && daysOf(block) > 1 && renderDays(block)
@@ -695,7 +793,7 @@ export default function TimelinePage() {
                   role='menuitem'
                   onClick={() => {
                     setIsAddMenuOpen(false);
-                    setEventDialog({ groupEvents: [], initialType: CalendarEventType.Expense });
+                    setExpenseDialog({});
                   }}
                 >
                   <Wallet size={16} aria-hidden />
@@ -865,6 +963,13 @@ export default function TimelinePage() {
           photo={editedPhoto}
           eventOptions={eventOptions}
           onClose={() => setEditedPhoto(null)}
+        />
+      )}
+      {expenseDialog && (
+        <ExpenseDialog
+          expense={expenseDialog.expense}
+          eventOptions={eventOptions}
+          onClose={() => setExpenseDialog(null)}
         />
       )}
     </PageContainer>

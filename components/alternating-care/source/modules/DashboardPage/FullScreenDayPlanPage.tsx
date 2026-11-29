@@ -3,24 +3,14 @@
 import { useGetAllEventsQuery } from '@api/db/events/useGetAllEventsQuery';
 import { useAppContext } from '@app/AppContext';
 import { ErrorMessage } from '@components/ErrorMessage/ErrorMessage';
-import {
-  formatAge,
-  wardAge,
-  wardAvatarSubject,
-} from '@utils/careWards';
+import { wardAvatarSubject } from '@utils/careWards';
 import { useAppSearchParams } from '@utils/useAppSearchParams';
 import { useCareAvatars } from '@utils/useCareAvatars';
 import { useCareWards } from '@utils/useCareWards';
 import { useCallback, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  ArrowLeft,
-  CalendarDays,
-  Eye,
-  GraduationCap,
-  Pencil,
-} from 'lucide-react';
+import { CalendarDays, GraduationCap } from 'lucide-react';
+import { ChildPicker } from './ChildPicker';
 import {
   DayPlanPanel,
   monthsInRange,
@@ -53,6 +43,8 @@ export function FullScreenDayPlanPage() {
     searchParams.get('tab') === 'lessons' ? 'lessons' : 'plan';
   const selectedWardId = searchParams.get('ward') ?? undefined;
   const [lessonMode, setLessonMode] = useState<'preview' | 'edit'>('preview');
+  // Header slot the lesson plan renders its settings menu into (phones).
+  const [headerActions, setHeaderActions] = useState<HTMLDivElement | null>(null);
   const children = useMemo(
     () => wards.filter((ward) => ward.kind === 'child' && ward.id),
     [wards],
@@ -86,105 +78,57 @@ export function FullScreenDayPlanPage() {
     return <ErrorMessage message="Unexpected error occurred" />;
   }
 
+  const tabsNav = (
+    <nav
+      className={styles.tabs}
+      role="tablist"
+      aria-label={isEnglish ? 'Planning' : 'Planowanie'}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'plan'}
+        className={styles.tab}
+        onClick={() => navigate('plan')}
+      >
+        <CalendarDays size={16} aria-hidden />
+        {isEnglish ? 'Plan' : 'Plan'}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === 'lessons'}
+        className={styles.tab}
+        onClick={() => navigate('lessons', selectedWardId)}
+      >
+        <GraduationCap size={16} aria-hidden />
+        {isEnglish ? 'Lessons' : 'Lekcje'}
+      </button>
+    </nav>
+  );
+
   return (
     <DashboardPageContext.Provider value={context}>
       <main className={styles.page}>
-        <div className={styles.topBar}>
-          <Link href="/alternating-care" className={styles.backLink}>
-            <ArrowLeft size={16} aria-hidden />
-            {isEnglish ? 'Back to calendar' : 'Powrót do kalendarza'}
-          </Link>
-          <nav
-            className={styles.tabs}
-            role="tablist"
-            aria-label={isEnglish ? 'Planning' : 'Planowanie'}
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'plan'}
-              className={styles.tab}
-              onClick={() => navigate('plan')}
-            >
-              <CalendarDays size={16} aria-hidden />
-              {isEnglish ? 'Plan' : 'Plan'}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'lessons'}
-              className={styles.tab}
-              onClick={() => navigate('lessons', selectedWardId)}
-            >
-              <GraduationCap size={16} aria-hidden />
-              {isEnglish ? 'Lesson plans' : 'Plany lekcji'}
-            </button>
-          </nav>
-          {tab === 'lessons' && selectedWard && (
-            <div className={styles.lessonControls}>
-              <div
-                className={styles.childTabs}
-                role="tablist"
-                aria-label={isEnglish ? 'Children' : 'Dzieci'}
-              >
-                {children.map((child) => {
-                  const childAge = wardAge(child.birthDate);
-                  const childAvatar = child.id
-                    ? getAvatar('other', wardAvatarSubject(child.id))
-                    : null;
-                  return (
-                    <button
-                      key={child.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={child.id === selectedWard.id}
-                      className={styles.childTab}
-                      onClick={() => navigate('lessons', child.id)}
-                    >
-                      <span className={styles.childInitial}>
-                        {childAvatar ? (
-                          <img src={childAvatar} alt="" />
-                        ) : (
-                          child.name.trim().charAt(0).toUpperCase()
-                        )}
-                      </span>
-                      <span className={styles.childIdentity}>
-                        <strong>{child.name}</strong>
-                        {childAge !== null && (
-                          <small>{formatAge(childAge, isEnglish)}</small>
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
+        {/* The plan tab hosts the tabs inside the panel header; only the
+            lessons view keeps the top bar (child picker and settings). */}
+        {tab === 'lessons' && (
+          <div className={styles.topBar}>
+            {tabsNav}
+            {selectedWard && (
+              <div className={styles.lessonControls}>
+                <ChildPicker
+                  childList={children}
+                  selectedId={selectedWard.id}
+                  isEnglish={isEnglish}
+                  avatarOf={(id) => getAvatar('other', wardAvatarSubject(id))}
+                  onSelect={(id) => navigate('lessons', id)}
+                />
+                <div ref={setHeaderActions} className={styles.headerActions} />
               </div>
-              <div
-                className={styles.modeSwitch}
-                role="radiogroup"
-                aria-label={isEnglish ? 'Mode' : 'Tryb'}
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={lessonMode === 'preview'}
-                  onClick={() => setLessonMode('preview')}
-                >
-                  <Eye size={15} aria-hidden />
-                  {isEnglish ? 'Preview' : 'Podgląd'}
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={lessonMode === 'edit'}
-                  onClick={() => setLessonMode('edit')}
-                >
-                  <Pencil size={15} aria-hidden />
-                  {isEnglish ? 'Edit' : 'Edycja'}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
         <div className={styles.plan}>
           {tab === 'lessons' ? (
             <LessonPlans
@@ -201,6 +145,7 @@ export function FullScreenDayPlanPage() {
               mode={lessonMode}
               onModeChange={setLessonMode}
               onSave={saveWard}
+              headerActionsTarget={headerActions}
             />
           ) : (
             <DayPlanPanel
@@ -217,6 +162,7 @@ export function FullScreenDayPlanPage() {
               monthWeekColumns
               allowPastNavigation
               onVisibleRangeChange={loadVisibleRange}
+              headerTabs={tabsNav}
             />
           )}
         </div>

@@ -96,6 +96,7 @@ export function SchoolDaySummary({
         ? lessons.length
         : 0;
     const isFinished = lessons.length > 0 && remaining === 0;
+    const isFreeWeekend = isoWeekday(now) >= 6 && lessons.length === 0;
     const avatar = child.id
       ? getAvatar('other', wardAvatarSubject(child.id))
       : undefined;
@@ -133,7 +134,8 @@ export function SchoolDaySummary({
     }
 
     let status = isEnglish ? 'No lessons today' : 'Dziś bez lekcji';
-    if (current) status = current.subject;
+    if (isFreeWeekend) status = isEnglish ? 'No school' : 'Brak zajęć';
+    else if (current) status = current.subject;
     else if (next) status = next.subject;
     else if (isFinished)
       status = isEnglish ? 'School day finished' : 'Dzień w szkole zakończony';
@@ -171,7 +173,11 @@ export function SchoolDaySummary({
             <strong>{child.name}</strong>
             <span>
               <GraduationCap size={13} aria-hidden />
-              {isEnglish ? 'School today' : 'Dzisiaj w szkole'}
+              {isFreeWeekend
+                ? 'Weekend'
+                : isEnglish
+                  ? 'School today'
+                  : 'Dzisiaj w szkole'}
             </span>
           </div>
           <BookOpen size={18} aria-hidden />

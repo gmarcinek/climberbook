@@ -36,6 +36,12 @@
     }
   }
 
+  &.isMixedCare:not(.isSelected):not(.isToday) {
+    background: var(--care-mixed);
+    color: var(--care-mixed-text, #{$neutral-gray-100}) !important;
+    text-shadow: var(--care-mixed-shadow, 0 1px 2px rgba(0, 0, 0, 0.6));
+  }
+
   &.isToday {
     background: $red-500 !important;
     color: $neutral-gray-100 !important;
@@ -178,6 +184,11 @@
   &.isAlternating.isWeekend {
     background: var(--tp-teal) !important;
     color: #fff !important;
+  }
+
+  &.isMixedCare:not(.isToday):not(.isSelected) {
+    background: var(--care-mixed) !important;
+    color: var(--care-mixed-text, #fff) !important;
   }
 
   &.isFirstOfTheMonth {

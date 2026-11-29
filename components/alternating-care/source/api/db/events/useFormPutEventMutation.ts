@@ -4,7 +4,10 @@ import { createCareEvents } from './careEventsApi';
 
 export const useFormPutEventMutation = (
   props: {
-    onSuccess?: (data?: CalendarEvent[], submitted?: CalendarEvent[]) => void;
+    onSuccess?: (
+      data?: CalendarEvent[],
+      submitted?: CalendarEvent[],
+    ) => void | Promise<void>;
     onError?: (error: unknown) => void;
   } = {}
 ) => {

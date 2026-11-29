@@ -7,6 +7,7 @@ import type { CaregiverColors } from '@utils/caregiverColors';
 import { splitEvenly } from '@utils/array';
 import { NUMBER_SEVEN } from '@utils/number';
 import { useCaregiverColors } from '@utils/useCaregiverColors';
+import { useCareMixMode } from '@utils/useCareMixMode';
 import { CSSProperties, useMemo } from 'react';
 import {
   CalenderContext,
@@ -77,6 +78,7 @@ export function Calendar(props: CalendarProps) {
   } = props;
 
   const savedCaregiverColors = useCaregiverColors();
+  const { mix: careMix } = useCareMixMode();
   const caregiverColors = caregiverColorsOverride ?? savedCaregiverColors;
   const selfColor = Object.entries(caregiverColors).find(([subjectId]) =>
     subjectId.startsWith('self:')
@@ -126,6 +128,7 @@ export function Calendar(props: CalendarProps) {
       isDayDimmed,
       isDayMarked,
       caregiverColors,
+      careMix,
     };
   }, [
     isTodayVisible,
@@ -147,6 +150,7 @@ export function Calendar(props: CalendarProps) {
     isDayDimmed,
     isDayMarked,
     caregiverColors,
+    careMix,
   ]);
 
   return (

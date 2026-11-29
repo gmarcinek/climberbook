@@ -18,10 +18,16 @@ import { useCaregiverColors } from '@utils/useCaregiverColors';
 import { colorBlueGreen700, white } from '@utils/color';
 import { cssZoom } from '@utils/cssZoom';
 import { otherParentSubjectId, useOtherParent } from '@utils/useOtherParent';
+import { careGroupId, careSubjectOf, parseCareGroup } from '@utils/careGroups';
+import { useCareWards } from '@utils/useCareWards';
+import { useCareAvatars } from '@utils/useCareAvatars';
+import { wardAvatarSubject, type CareWard } from '@utils/careWards';
 import dayjs from 'dayjs';
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronsLeft,
@@ -62,6 +68,53 @@ type Phase = {
 };
 
 type PlannerTab = 'manual' | 'cycles' | 'remove';
+
+type ManualStroke = { date: string; subjectId: string; wardId: string | null };
+type ManualStrokes = Record<string, ManualStroke>;
+
+const strokeKey = (date: string, wardId: string | null) => `${date}|${wardId ?? ''}`;
+
+// Paints a day for the given wards (empty = shared). Shared care replaces any
+// pending per-ward strokes of that day; per-ward strokes override shared on save.
+function paintStroke(
+  strokes: ManualStrokes,
+  date: string,
+  subjectId: string,
+  wardIds: string[],
+) {
+  if (!wardIds.length) {
+    for (const key of Object.keys(strokes)) {
+      if (strokes[key].date === date) delete strokes[key];
+    }
+    strokes[strokeKey(date, null)] = { date, subjectId, wardId: null };
+    return;
+  }
+  for (const wardId of wardIds) {
+    strokes[strokeKey(date, wardId)] = { date, subjectId, wardId };
+  }
+}
+
+function eraseStroke(
+  strokes: ManualStrokes,
+  date: string,
+  subjectId: string,
+  wardIds: string[],
+) {
+  for (const wardId of wardIds.length ? wardIds : [null]) {
+    const key = strokeKey(date, wardId);
+    if (strokes[key]?.subjectId === subjectId) delete strokes[key];
+  }
+}
+
+const isPainted = (
+  strokes: ManualStrokes,
+  date: string,
+  subjectId: string,
+  wardIds: string[],
+) =>
+  (wardIds.length ? wardIds : [null]).every(
+    (wardId) => strokes[strokeKey(date, wardId)]?.subjectId === subjectId,
+  );
 type PlannerView = 'planning' | 'upcoming';
 type WizardStep = 1 | 2 | 3;
 
@@ -96,6 +149,98 @@ const replaceCare = (
   ...replacements,
 ];
 
+// Multiselect dropdown of planned wards; empty = all wards together.
+function WardScopePicker({
+  wards,
+  value,
+  isEnglish,
+  onChange,
+}: {
+  wards: CareWard[];
+  value: string[];
+  isEnglish: boolean;
+  onChange: (value: string[]) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('pointerdown', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen]);
+
+  const allLabel = isEnglish ? 'All wards' : 'Wszyscy podopieczni';
+  const toggle = (wardId: string) => {
+    const next = value.includes(wardId)
+      ? value.filter((item) => item !== wardId)
+      : [...value, wardId];
+    // Every ward picked individually is the same as planning them together.
+    onChange(next.length >= wards.length ? [] : next);
+  };
+  const selectedNames = wards
+    .filter((ward) => ward.id && value.includes(ward.id))
+    .map((ward) => ward.name);
+
+  return (
+    <div className={styles.wardPicker} ref={rootRef}>
+      <button
+        type='button'
+        className={styles.wardPickerTrigger}
+        aria-haspopup='listbox'
+        aria-expanded={isOpen}
+        aria-label={isEnglish ? 'Planned wards' : 'Planowani podopieczni'}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <span>{selectedNames.length ? selectedNames.join(', ') : allLabel}</span>
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      {isOpen && (
+        <ul className={styles.wardPickerList} role='listbox' aria-multiselectable>
+          <li>
+            <button
+              type='button'
+              role='option'
+              aria-selected={value.length === 0}
+              onClick={() => onChange([])}
+            >
+              <span>{allLabel}</span>
+              {value.length === 0 && <Check size={14} aria-hidden />}
+            </button>
+          </li>
+          <li className={styles.wardPickerGroup} role='presentation'>
+            {isEnglish ? 'Individually' : 'Indywidualnie'}
+          </li>
+          {wards.map((ward) =>
+            ward.id ? (
+              <li key={ward.id}>
+                <button
+                  type='button'
+                  role='option'
+                  aria-selected={value.includes(ward.id)}
+                  onClick={() => toggle(ward.id!)}
+                >
+                  <span>{ward.name}</span>
+                  {value.includes(ward.id) && <Check size={14} aria-hidden />}
+                </button>
+              </li>
+            ) : null,
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function CarePlanner() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -114,8 +259,11 @@ export function CarePlanner() {
   const [error, setError] = useState<string | null>(null);
 
   const [manualCaregiver, setManualCaregiver] = useState<string | null>(null);
+  // Pending strokes keyed by `${date}|${wardId}` (empty ward = shared care).
+  // The caregiver and the selected wards act like tools: each stroke records
+  // both, strokes accumulate and the server resolves the final ranges on save.
   const [manualAssignments, setManualAssignments] = useState<
-    Record<string, string>
+    Record<string, ManualStroke>
   >({});
   const manualAnchorRef = useRef<{ date: string; isAssign: boolean } | null>(null);
 
@@ -271,6 +419,37 @@ export function CarePlanner() {
     placeholderData: (previous) => previous,
   });
 
+  // Wards being planned: empty plans every ward together (shared care);
+  // otherwise each selected ward gets its own individual care.
+  const { wards } = useCareWards();
+  const { getAvatar } = useCareAvatars();
+  const [plannedWards, setPlannedWards] = useState<string[]>([]);
+  // The preview follows the first selected ward.
+  const plannedWard = plannedWards[0] ?? null;
+  // Care of the planned ward: its own entries override shared ones; other
+  // wards' individual entries are hidden from the preview.
+  const scopedEvents = useMemo(() => {
+    const data = eventsQuery.data ?? [];
+    const ownDates = new Set(
+      plannedWard
+        ? data
+            .filter(
+              (event) =>
+                event.type === CalendarEventType.Alternating &&
+                parseCareGroup(event.groupId)?.wardId === plannedWard,
+            )
+            .map((event) => event.date)
+        : [],
+    );
+    return data.filter((event) => {
+      if (event.type !== CalendarEventType.Alternating) return true;
+      const wardId = parseCareGroup(event.groupId)?.wardId ?? null;
+      if (!plannedWard) return true;
+      if (wardId) return wardId === plannedWard;
+      return !ownDates.has(event.date);
+    });
+  }, [eventsQuery.data, plannedWard]);
+
   // Same colour the calendar derives for this caregiver everywhere.
   const caregiverColors = useCaregiverColors();
   const caregiverStyle = useCallback(
@@ -285,7 +464,7 @@ export function CarePlanner() {
   );
 
   const cycleEvents = useMemo<CalendarEvent[]>(() => {
-    const existing = eventsQuery.data ?? [];
+    const existing = scopedEvents;
     if (
       step === 1 ||
       !startDate ||
@@ -327,7 +506,7 @@ export function CarePlanner() {
     caregiverStyle,
     cycleDays,
     endDate,
-    eventsQuery.data,
+    scopedEvents,
     isRangeValid,
     phases,
     startDate,
@@ -336,27 +515,37 @@ export function CarePlanner() {
     viewStart,
   ]);
 
+  const manualDates = useMemo(
+    () => new Set(Object.values(manualAssignments).map((stroke) => stroke.date)),
+    [manualAssignments]
+  );
   const manualEvents = useMemo<CalendarEvent[]>(() => {
-    const existing = eventsQuery.data ?? [];
-    const entries = Object.entries(manualAssignments);
-    if (!entries.length) return existing;
-    return replaceCare(
-      existing,
-      entries.map(([date, subjectId]) =>
-        careEvent(date, subjectId, caregiverStyle(subjectId))
-      ),
-      (date) => date in manualAssignments
-    );
-  }, [caregiverStyle, eventsQuery.data, manualAssignments]);
+    const existing = scopedEvents;
+    if (!manualDates.size) return existing;
+    // Preview of the planned ward: its own stroke wins over a shared one.
+    const previewed = [...manualDates].flatMap((date) => {
+      const stroke =
+        (plannedWard && manualAssignments[strokeKey(date, plannedWard)]) ||
+        manualAssignments[strokeKey(date, null)] ||
+        (!plannedWard
+          ? Object.values(manualAssignments).find((item) => item.date === date)
+          : undefined);
+      return stroke
+        ? [careEvent(date, stroke.subjectId, caregiverStyle(stroke.subjectId))]
+        : [];
+    });
+    const previewedDates = new Set(previewed.map((event) => event.date));
+    return replaceCare(existing, previewed, (date) => previewedDates.has(date));
+  }, [caregiverStyle, manualAssignments, manualDates, plannedWard, scopedEvents]);
 
-  const manualCount = Object.keys(manualAssignments).length;
+  const manualCount = manualDates.size;
 
   // Care days in the removal range stay visible and get a red cross.
   const removedDates = useMemo(
     () =>
       removeStart && removeEnd
         ? new Set(
-            (eventsQuery.data ?? [])
+            scopedEvents
               .filter(
                 (event) =>
                   event.type === CalendarEventType.Alternating &&
@@ -366,7 +555,7 @@ export function CarePlanner() {
               .map((event) => event.date)
           )
         : new Set<string>(),
-    [eventsQuery.data, removeEnd, removeStart]
+    [scopedEvents, removeEnd, removeStart]
   );
   const removedDays = removedDates.size;
   const isDayMarked = useCallback(
@@ -378,7 +567,7 @@ export function CarePlanner() {
     (date: string) => {
       if (view === 'upcoming') return false;
       if (tab === 'manual') {
-        return manualCount > 0 && !(date in manualAssignments);
+        return manualCount > 0 && !manualDates.has(date);
       }
       if (tab === 'remove') {
         if (date <= today) return true;
@@ -390,7 +579,7 @@ export function CarePlanner() {
     },
     [
       endDate,
-      manualAssignments,
+      manualDates,
       manualCount,
       removeEnd,
       removeStart,
@@ -440,20 +629,28 @@ export function CarePlanner() {
               cursor = cursor.add(1, 'day')
             ) {
               const date = cursor.format(dateFormat);
-              if (anchor.isAssign) next[date] = manualCaregiver;
-              else if (next[date] === manualCaregiver) delete next[date];
+              if (anchor.isAssign) {
+                paintStroke(next, date, manualCaregiver, plannedWards);
+              } else {
+                eraseStroke(next, date, manualCaregiver, plannedWards);
+              }
             }
             return next;
           });
           manualAnchorRef.current = { date: day.date, isAssign: anchor.isAssign };
           return;
         }
-        const isAssign = manualAssignments[day.date] !== manualCaregiver;
+        const isAssign = !isPainted(
+          manualAssignments,
+          day.date,
+          manualCaregiver,
+          plannedWards
+        );
         manualAnchorRef.current = { date: day.date, isAssign };
         setManualAssignments((current) => {
           const next = { ...current };
-          if (isAssign) next[day.date] = manualCaregiver;
-          else delete next[day.date];
+          if (isAssign) paintStroke(next, day.date, manualCaregiver, plannedWards);
+          else eraseStroke(next, day.date, manualCaregiver, plannedWards);
           return next;
         });
         return;
@@ -463,6 +660,7 @@ export function CarePlanner() {
     [
       manualAssignments,
       manualCaregiver,
+      plannedWards,
       removeEnd,
       removeStart,
       step,
@@ -512,6 +710,7 @@ export function CarePlanner() {
           startDate,
           endDate,
           phases,
+          wardIds: plannedWards,
         }),
       });
       if (!response.ok) {
@@ -539,9 +738,9 @@ export function CarePlanner() {
     setError(null);
     try {
       await assignCareDates(
-        Object.entries(manualAssignments).map(([date, subjectId]) => ({
-          date,
-          groupId: `CARE:${subjectId}`,
+        Object.values(manualAssignments).map((stroke) => ({
+          date: stroke.date,
+          groupId: careGroupId(stroke.subjectId, stroke.wardId),
         }))
       );
       setManualAssignments({});
@@ -583,9 +782,9 @@ export function CarePlanner() {
     tab === 'manual'
       ? manualEvents
       : tab === 'remove'
-        ? eventsQuery.data ?? []
+        ? scopedEvents
         : view === 'upcoming'
-          ? eventsQuery.data ?? []
+          ? scopedEvents
           : cycleEvents;
   const previewEvents = useMemo(
     () =>
@@ -594,9 +793,7 @@ export function CarePlanner() {
             (event) =>
               event.type !== CalendarEventType.Alternating ||
               !hiddenSubjects.has(
-                event.groupId.startsWith('CARE:')
-                  ? event.groupId.slice('CARE:'.length)
-                  : `self:${user.id}`
+                careSubjectOf(event.groupId, `self:${user.id}`)
               )
           )
         : tabEvents,
@@ -638,9 +835,7 @@ export function CarePlanner() {
           dayEvents
             .filter((item) => item.type === CalendarEventType.Alternating)
             .map((item) =>
-              item.groupId.startsWith('CARE:')
-                ? item.groupId.slice('CARE:'.length)
-                : `self:${user.id}`
+              careSubjectOf(item.groupId, `self:${user.id}`)
             )
         ),
       ];
@@ -675,6 +870,52 @@ export function CarePlanner() {
               {isEnglish ? 'Back to care' : 'Wróć do opieki'}
             </Link>
             <h1 id='care-planner-title'>{isEnglish ? 'Care plan' : 'Plan opieki'}</h1>
+            {wards.length > 1 && (
+              <div className={styles.wardScope}>
+                <span className={styles.wardScopeLabel}>
+                  {isEnglish ? 'Who are you planning for' : 'Kogo planujesz'}
+                </span>
+                <WardScopePicker
+                  wards={wards}
+                  value={plannedWards}
+                  isEnglish={isEnglish}
+                  onChange={setPlannedWards}
+                />
+                <ul className={styles.wardScopeList}>
+                  {wards
+                    .filter(
+                      (ward) =>
+                        !plannedWards.length ||
+                        (ward.id && plannedWards.includes(ward.id)),
+                    )
+                    .map((ward) => {
+                      const avatar = ward.id
+                        ? getAvatar('other', wardAvatarSubject(ward.id))
+                        : null;
+                      return (
+                        <li key={ward.id ?? ward.name}>
+                          {avatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={avatar} alt='' />
+                          ) : (
+                            <span aria-hidden>{(ward.name || '?').charAt(0)}</span>
+                          )}
+                          {ward.name}
+                        </li>
+                      );
+                    })}
+                </ul>
+                <p className={styles.hint}>
+                  {plannedWards.length === 0
+                    ? isEnglish
+                      ? 'Shared plan: applies to all wards together.'
+                      : 'Plan wspólny: dotyczy wszystkich podopiecznych razem.'
+                    : isEnglish
+                      ? 'Individual plan: only the selected wards; overrides the shared plan on the chosen days.'
+                      : 'Plan indywidualny: tylko wybrani podopieczni; w wybranych dniach zastępuje plan wspólny.'}
+                </p>
+              </div>
+            )}
           </div>
           <div className={styles.primaryTabs} role='tablist'>
             <button
@@ -1239,11 +1480,7 @@ export function CarePlanner() {
                     )}
                   </span>
                 ))
-              ) : (
-                <span className={styles.dayDetailsCare}>
-                  {isEnglish ? 'No care assigned' : 'Bez przypisanej opieki'}
-                </span>
-              )}
+              ) : null}
               {dayDetails.events.length > 0 && (
                 <>
                   <span className={styles.dayDetailsLabel}>

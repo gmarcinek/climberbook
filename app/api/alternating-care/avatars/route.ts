@@ -67,7 +67,7 @@ export async function PUT(request: Request) {
   if (
     body.avatarData !== null &&
     (typeof body.avatarData !== 'string' ||
-      !body.avatarData.startsWith('data:image/webp;base64,') ||
+      !/^data:image\/(jpeg|webp);base64,/.test(body.avatarData) ||
       body.avatarData.length > MAX_AVATAR_LENGTH)
   ) {
     return Response.json({ error: 'Nieprawidłowy avatar.' }, { status: 400 });

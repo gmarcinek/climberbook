@@ -7,7 +7,7 @@ import { PlatformAccountMenu } from '@/components/platform/PlatformAccountMenu';
 import { siteNavigationI18n } from '../siteNavigation.i18n';
 import { Logo } from './Logo';
 import { ThemeMenu } from './ThemeMenu';
-import { Menu } from 'lucide-react';
+import { Menu, Settings } from 'lucide-react';
 
 interface NavbarProps {
   toggle: () => void;
@@ -61,13 +61,17 @@ export const NavigationBar = (props: NavbarProps) => {
               <Link href='/alternating-care/people'>
                 <span>{i18n.people}</span>
               </Link>
-
-              <Link href='/alternating-care/settings'>
-                <span>{i18n.settings}</span>
-              </Link>
             </ul>
           </div>
           <div className='flex items-center gap-2'>
+            <Link
+              href='/alternating-care/settings'
+              className='hidden h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:flex'
+              aria-label={i18n.settings}
+              title={i18n.settings}
+            >
+              <Settings size={20} aria-hidden />
+            </Link>
             <div className='hidden lg:block'>
               <ThemeMenu />
             </div>

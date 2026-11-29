@@ -23,6 +23,11 @@ export enum CalendarEventType {
   Tutoring = 'TUTORING',
   Work = 'WORK',
   Phone = 'PHONE',
+  Party = 'PARTY',
+  Culture = 'CULTURE',
+  Outing = 'OUTING',
+  Extracurricular = 'EXTRACURRICULAR',
+  /** Legacy: expenses are care_expenses now; kept for stored photo categories and icons. */
   Expense = 'EXPENSE',
   Todo = 'TODO',
 }
@@ -46,8 +51,6 @@ export interface CalendarEvent {
     startTime?: number;
     endTime?: number;
     completed?: boolean;
-    /** Amount of an expense event, in PLN. */
-    amount?: number;
   };
   // Sync-related fields
   unsynced?: boolean; // User edited offline

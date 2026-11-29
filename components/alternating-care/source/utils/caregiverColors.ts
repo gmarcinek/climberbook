@@ -27,9 +27,9 @@ export const CARE_COLORS_QUERY_KEY = ['caregiverColors'];
 export const isCareColor = (value: unknown): value is string =>
   typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
-// Accepts a subjectId or a `CARE:<subjectId>` group id.
+// Accepts a subjectId or a `CARE:<subjectId>[~<wardId>]` group id.
 export function caregiverBackground(subjectId: string, colors?: CaregiverColors) {
-  const id = subjectId.replace(/^CARE:/, '');
+  const id = subjectId.replace(/^CARE:/, '').replace(/~.*$/, '');
   const custom = colors?.[id];
   if (custom) return custom;
   if (id.startsWith('other:')) return OTHER_PARENT_BACKGROUND;

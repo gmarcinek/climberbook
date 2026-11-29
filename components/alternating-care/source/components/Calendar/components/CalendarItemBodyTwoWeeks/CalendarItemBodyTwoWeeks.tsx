@@ -9,6 +9,7 @@ import classNames from 'classnames';
 import dayjs, { Dayjs } from 'dayjs';
 import { useMemo } from 'react';
 import { useCalenderContext } from '../../Calendar.context';
+import { mixedCareStripes } from '../../careStripes';
 import { CalendarItemStatusContainer } from '../CalendarItemStatusContainer/CalendarItemStatusContainer';
 import styles from './CalendarItemBodyTwoWeeks.module.scss';
 
@@ -31,6 +32,7 @@ export function CalendarItemBodyTwoWeeks(
     containerWidth,
     selection,
     caregiverColors,
+    careMix,
   } = useCalenderContext();
   const { isTablet, isMobile } = useBreakpoints();
   const { is608, is1024 } = useDayContainetRwd(containerWidth);
@@ -59,7 +61,13 @@ export function CalendarItemBodyTwoWeeks(
     (item) =>
       item.type === CalendarEventType.Alternating && item.date === day.date
   );
+  const mixedCare = mixedCareStripes(events, day.date, caregiverColors, {
+    showSelf: isAlternatingVisible,
+    showOther: isOtherCareVisible,
+    mix: careMix,
+  });
   const isAlternating =
+    !mixedCare &&
     isAlternatingVisible &&
     Boolean(
       careEvent &&
@@ -67,6 +75,7 @@ export function CalendarItemBodyTwoWeeks(
           careEvent.groupId.startsWith('CARE:self:'))
     );
   const caregiverCare =
+    !mixedCare &&
     isOtherCareVisible &&
     careEvent &&
     careEvent.groupId.startsWith('CARE:') &&
@@ -86,6 +95,7 @@ export function CalendarItemBodyTwoWeeks(
     [styles.smallPolygon]: is608,
     [styles.isFirstOfTheMonth]:
       displayStrategy === 'continous' && isFirstOfTheMonth,
+    [styles.isMixedCare]: Boolean(mixedCare),
     [styles.isSelected]: isSelected,
   });
 
@@ -106,7 +116,13 @@ export function CalendarItemBodyTwoWeeks(
                 backgroundColor: caregiverBackground(caregiverCare.groupId, caregiverColors),
                 color: '#fff',
               }
-            : undefined
+            : mixedCare
+              ? ({
+                  '--care-mixed': mixedCare.background,
+                  '--care-mixed-text': mixedCare.color,
+                  '--care-mixed-shadow': mixedCare.shadow,
+                } as React.CSSProperties)
+              : undefined
         }
       >
         <Stack className={label} gap={2}>

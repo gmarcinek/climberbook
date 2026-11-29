@@ -214,16 +214,199 @@
 @media (max-width: 767px) {
   .widget {
     width: 100%;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  // Child and next-lesson widgets are desktop-only.
+  .childSummary,
+  .nextWidget {
+    display: none !important;
+  }
+
+  // Phones get the settings dropdown in the page header instead.
+  .summarySettings {
+    display: none !important;
+  }
+
+  .widget {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  // Day tabs come first, the today card right under them; the tabs stay
+  // pinned to the top while the plan scrolls.
+  .planToolbar {
+    position: sticky;
+    z-index: 6;
+    top: -14px;
+    order: -1;
+    margin: -14px -14px 0;
+    padding: 14px 14px 8px;
+    background: #fff;
   }
 
   .summarySection + .summarySection {
     border-left: 0;
   }
+}
 
-  .summarySection:nth-child(n + 3),
-  .summarySettings {
-    border-top: 1px solid #dce5e9;
+.planToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.modeSwitch {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  border: 1px solid #dfe6eb;
+  border-radius: 10px;
+  padding: 3px;
+  background: #fff;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    border-radius: 7px;
+    padding: 6px 12px;
+    background: transparent;
+    color: #4f5960;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+
+    &[aria-checked='true'] {
+      background: #2d5465;
+      color: #fff;
+    }
+  }
+}
+
+// Phones: day tabs take the row, the mode switch shrinks to icons.
+@media (max-width: 767px) {
+  .planToolbar .dayTabs {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .modeLabel {
+    display: none;
+  }
+
+  .modeSwitch button {
+    padding: 6px 9px;
+  }
+}
+
+.settingsMenu {
+  position: relative;
+  flex: none;
+}
+
+.settingsTrigger {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #dfe6eb;
+  border-radius: 10px;
+  background: #fff;
+  color: #4f5960;
+  cursor: pointer;
+  place-items: center;
+
+  &[aria-expanded='true'] {
+    background: #2d5465;
+    color: #fff;
+  }
+}
+
+.settingsPanel {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 210px;
+  gap: 2px;
+  border: 1px solid #dce3e7;
+  border-radius: 10px;
+  padding: 4px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(35, 55, 65, 0.16);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 7px;
+    padding: 9px 10px;
+    background: transparent;
+    color: #33454d;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: left;
+
+    &:hover {
+      background: #f1f5f7;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    > svg:last-child:not(:first-child) {
+      margin-left: auto;
+      color: #2d6f8d;
+    }
+  }
+}
+
+.settingsDivider {
+  height: 1px;
+  margin: 2px 6px;
+  background: #e4e9ee;
+}
+
+.dayTabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  border: 1px solid #dfe6eb;
+  border-radius: 10px;
+  padding: 3px;
+  background: #fff;
+
+  button {
+    flex: 1 0 auto;
+    min-width: 40px;
+    border: 0;
+    border-radius: 7px;
+    padding: 6px 8px;
+    background: transparent;
+    color: #4f5960;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: capitalize;
+
+    &[aria-selected='true'] {
+      background: #2d5465;
+      color: #fff;
+    }
+
+    &[data-today='true']:not([aria-selected='true']) {
+      color: #2d6f8d;
+      box-shadow: inset 0 -2px 0 #2d6f8d;
+    }
   }
 }
 
@@ -291,6 +474,11 @@
 
 .axisCorner {
   grid-row: 1;
+}
+
+// Keeps the "Add lesson" row aligned with the day columns.
+.axisSpacer {
+  display: block;
 }
 
 .timeAxis {
@@ -377,6 +565,23 @@
 
 .todayTimeLine {
   border-top-style: solid;
+}
+
+// Phones: full-hour labels turned 90° in the narrow left gutter of the day
+// column, starting at their hour line.
+.hourOverlay {
+  position: absolute;
+  left: 2px;
+  z-index: 2;
+  margin-top: 3px;
+  color: #8a9399;
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 14px;
+  pointer-events: none;
+  transform: rotate(180deg);
+  writing-mode: vertical-rl;
 }
 
 .lessonSlot {
@@ -1017,7 +1222,25 @@
   }
 
   .timetable {
-    grid-template-columns: 44px var(--lesson-columns-compact);
+    grid-template-columns: var(--lesson-columns-compact);
+  }
+
+  // Phones: no hour labels; the red "now" line still shows the time.
+  .timeAxis,
+  .axisCorner,
+  .axisSpacer {
+    display: none;
+  }
+
+  // Only full-hour guide lines.
+  .dayTrack {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      #e4eaee 0,
+      #e4eaee 1px,
+      transparent 1px,
+      transparent var(--hour-height)
+    );
   }
 
   .fieldRow {
@@ -1071,6 +1294,14 @@
 
   .timeAxis {
     color: var(--tp-muted);
+  }
+
+  .hourOverlay {
+    color: var(--tp-muted);
+  }
+
+  .planToolbar {
+    background: #161b1c;
   }
 
   .dayTrack {

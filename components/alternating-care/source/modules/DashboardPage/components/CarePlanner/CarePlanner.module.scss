@@ -15,6 +15,151 @@
   h1 { margin: 0; color: #1e2930; font-size: 1.35rem; }
 }
 
+// Ward scope: plan every ward together or a single ward individually.
+.wardScope {
+  display: grid;
+  width: 100%;
+  gap: 6px;
+}
+
+.wardScopeLabel {
+  color: #59636b;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.wardPicker {
+  position: relative;
+}
+
+// Planned wards shown under the picker.
+.wardScopeList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid #d7e0e5;
+    border-radius: 999px;
+    padding: 3px 12px 3px 3px;
+    background: #fff;
+    color: #263d45;
+    font-size: .84rem;
+    font-weight: 700;
+  }
+
+  img,
+  span {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    flex: none;
+    border-radius: 50%;
+    background: #dfe7ea;
+    color: #315f6c;
+    font-size: .74rem;
+    object-fit: cover;
+    place-items: center;
+    text-transform: uppercase;
+  }
+}
+
+.wardPickerTrigger {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #d7e0e5;
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: #fff;
+  color: #263d45;
+  cursor: pointer;
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 700;
+  text-align: left;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    color: #7b8790;
+  }
+
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    border-color: #2d6f8d;
+    box-shadow: 0 0 0 3px rgba(45, 111, 141, .15);
+    outline: none;
+  }
+}
+
+.wardPickerList {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  overflow: auto;
+  width: 100%;
+  max-height: 280px;
+  margin: 0;
+  border: 1px solid #d7e0e5;
+  border-radius: 10px;
+  padding: 5px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(25, 39, 46, .18);
+  list-style: none;
+
+  button {
+    display: flex;
+    width: 100%;
+    min-height: 34px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-radius: 7px;
+    padding: 5px 9px;
+    color: #263d45;
+    cursor: pointer;
+    font-size: .84rem;
+    text-align: left;
+
+    &:hover {
+      background: #f1f6f9;
+    }
+
+    &[aria-selected='true'] {
+      color: #1f9d55;
+      font-weight: 700;
+    }
+  }
+}
+
+.wardPickerGroup {
+  padding: 7px 9px 2px;
+  color: #93a0a8;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
 .back {
   display: inline-flex;
   align-items: center;

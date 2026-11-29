@@ -1,4 +1,5 @@
-// Crops the image to a centred square and encodes a small WebP avatar.
+// Crops the image to a centred square and encodes a small JPEG avatar
+// client-side, so only the ~128px result is ever uploaded.
 export const resizeAvatar = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const image = new Image();
@@ -29,7 +30,7 @@ export const resizeAvatar = (file: File) =>
         size,
         size
       );
-      resolve(canvas.toDataURL('image/webp', 0.84));
+      resolve(canvas.toDataURL('image/jpeg', 0.65));
     };
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl);
