@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useAppContext } from '@app/AppContext';
 import { RangeNavigation } from '@components/RangeNavigation/RangeNavigation';
@@ -57,13 +57,20 @@ interface CalendarSettingsSectionProps {
   wards?: CalendarOption[];
   hiddenCalendars: string[];
   onHiddenCalendarsChange: (hidden: string[]) => void;
+  /** Date range navigation next to the calendar picker (desktop). */
+  showRangeNavigation?: boolean;
 }
 
 export const CalendarSettingsSection = (
   props: CalendarSettingsSectionProps
 ) => {
-  const { calendars, wards = [], hiddenCalendars, onHiddenCalendarsChange } =
-    props;
+  const {
+    calendars,
+    wards = [],
+    hiddenCalendars,
+    onHiddenCalendarsChange,
+    showRangeNavigation = true,
+  } = props;
   const { language } = useAppContext();
   const i18n = calendarSettingsSectionI18n[language];
   const { isMax1280 } = useBreakpoints();
@@ -138,6 +145,32 @@ export const CalendarSettingsSection = (
         {(ward.name || '?').charAt(0)}
       </span>
     );
+  const renderCalendarOption = (calendar: CalendarOption) => (
+    <button
+      key={calendar.id}
+      type='button'
+      role='menuitemcheckbox'
+      aria-checked={isVisible(calendar.id)}
+      className={styles.calendarOption}
+      onClick={() => toggle(calendar.id)}
+    >
+      {calendar.isEvents ? (
+        <MdEvent className={styles.calendarIcon} size={16} aria-hidden />
+      ) : (
+        <span
+          className={styles.calendarSwatch}
+          style={{ background: calendar.color }}
+          aria-hidden
+        />
+      )}
+      <span className={styles.calendarName}>{calendar.name}</span>
+      <span
+        className={styles.switch}
+        data-on={isVisible(calendar.id) || undefined}
+        aria-hidden
+      />
+    </button>
+  );
   const saveShortcut = () => {
     const name = shortcutName?.trim();
     setShortcutName(null);
@@ -179,13 +212,16 @@ export const CalendarSettingsSection = (
               type='button'
               className={styles.activeCalendar}
               data-plain={!activeWardShortcut || undefined}
-              aria-label={
+              aria-label={`${
                 language === 'en' ? 'Selected calendar' : 'Wybrany kalendarz'
-              }
+              }: ${(activeWardShortcut ?? activeSavedShortcut)?.name ?? ''}`}
+              title={(activeWardShortcut ?? activeSavedShortcut)?.name}
               onClick={() => setIsOpen((value) => !value)}
             >
               {activeWardShortcut && wardAvatar(activeWardShortcut.ward)}
-              {(activeWardShortcut ?? activeSavedShortcut)?.name}
+              <span className={styles.activeCalendarLabel}>
+                {(activeWardShortcut ?? activeSavedShortcut)?.name}
+              </span>
             </button>
           )}
           {isOpen && (
@@ -213,6 +249,65 @@ export const CalendarSettingsSection = (
                   ))}
                 </div>
               )}
+              <div
+                className={styles.calendarsPresets}
+                role='radiogroup'
+                aria-label={i18n.calendars}
+              >
+                <button
+                  type='button'
+                  role='radio'
+                  aria-checked={isMineMode}
+                  className={isMineMode ? styles.active : undefined}
+                  onClick={() => onHiddenCalendarsChange(othersIds)}
+                >
+                  {i18n.mine}
+                </button>
+                <button
+                  type='button'
+                  role='radio'
+                  aria-checked={isAllMode}
+                  className={isAllMode ? styles.active : undefined}
+                  onClick={() => onHiddenCalendarsChange([])}
+                >
+                  {i18n.all}
+                </button>
+              </div>
+              {calendars.slice(0, 2).map((calendar) => renderCalendarOption(calendar))}
+              {wards.length > 0 && (
+                <>
+                  <span className={styles.calendarsGroup} role='presentation'>
+                    {language === 'en' ? 'Wards' : 'Podopieczni'}
+                  </span>
+                  {wards.map((ward) => (
+                    <button
+                      key={ward.id}
+                      type='button'
+                      role='menuitemcheckbox'
+                      aria-checked={isVisible(ward.id)}
+                      className={styles.calendarOption}
+                      onClick={() => toggle(ward.id)}
+                    >
+                      {wardAvatar(ward)}
+                      <span className={styles.calendarName}>{ward.name}</span>
+                      <span
+                        className={styles.switch}
+                        data-on={isVisible(ward.id) || undefined}
+                        aria-hidden
+                      />
+                    </button>
+                  ))}
+                </>
+              )}
+              {calendars.length > 2 && (
+                <>
+                  <span className={styles.calendarsGroup} role='presentation'>
+                    {language === 'en' ? 'Caregivers' : 'Opiekunowie'}
+                  </span>
+                  {calendars.slice(2).map((calendar) => renderCalendarOption(calendar))}
+                </>
+              )}
+              <span className={styles.calendarsDivider} role='presentation' />
               <div
                 className={styles.calendarShortcuts}
                 aria-label={language === 'en' ? 'Shortcuts' : 'Skróty'}
@@ -286,98 +381,20 @@ export const CalendarSettingsSection = (
                   />
                 )}
               </div>
-              <div
-                className={styles.calendarsPresets}
-                role='radiogroup'
-                aria-label={i18n.calendars}
-              >
-                <button
-                  type='button'
-                  role='radio'
-                  aria-checked={isMineMode}
-                  className={isMineMode ? styles.active : undefined}
-                  onClick={() => onHiddenCalendarsChange(othersIds)}
-                >
-                  {i18n.mine}
-                </button>
-                <button
-                  type='button'
-                  role='radio'
-                  aria-checked={isAllMode}
-                  className={isAllMode ? styles.active : undefined}
-                  onClick={() => onHiddenCalendarsChange([])}
-                >
-                  {i18n.all}
-                </button>
-              </div>
-              {calendars.map((calendar, index) => (
-                <button
-                  key={calendar.id}
-                  type='button'
-                  role='menuitemcheckbox'
-                  aria-checked={isVisible(calendar.id)}
-                  className={styles.calendarOption}
-                  data-separated={index === 2 || undefined}
-                  onClick={() => toggle(calendar.id)}
-                >
-                  {calendar.isEvents ? (
-                    <MdEvent
-                      className={styles.calendarIcon}
-                      size={16}
-                      aria-hidden
-                    />
-                  ) : (
-                    <span
-                      className={styles.calendarSwatch}
-                      style={{ background: calendar.color }}
-                      aria-hidden
-                    />
-                  )}
-                  <span className={styles.calendarName}>{calendar.name}</span>
-                  <span
-                    className={styles.switch}
-                    data-on={isVisible(calendar.id) || undefined}
-                    aria-hidden
-                  />
-                </button>
-              ))}
-              {wards.length > 0 && (
-                <>
-                  <span className={styles.calendarsGroup} role='presentation'>
-                    {language === 'en' ? 'Wards' : 'Podopieczni'}
-                  </span>
-                  {wards.map((ward) => (
-                    <button
-                      key={ward.id}
-                      type='button'
-                      role='menuitemcheckbox'
-                      aria-checked={isVisible(ward.id)}
-                      className={styles.calendarOption}
-                      onClick={() => toggle(ward.id)}
-                    >
-                      {wardAvatar(ward)}
-                      <span className={styles.calendarName}>{ward.name}</span>
-                      <span
-                        className={styles.switch}
-                        data-on={isVisible(ward.id) || undefined}
-                        aria-hidden
-                      />
-                    </button>
-                  ))}
-                </>
-              )}
             </div>
           )}
         </div>
 
-        <RangeNavigation
-          className={styles.rangeNavigation}
-          alignItems={'center'}
-          contentAlignment={isMax1280 ? 'between' : 'end'}
-          fastGranulation='range'
-          slowGranulation='month'
-          count={1}
-        />
+        {showRangeNavigation && (
+          <RangeNavigation
+            className={styles.rangeNavigation}
+            alignItems={'center'}
+            contentAlignment={isMax1280 ? 'between' : 'end'}
+            fastGranulation='range'
+            slowGranulation='month'
+            count={1}
+          />
+        )}
       </Stack>
     </div>
   );

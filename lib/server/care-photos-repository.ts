@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
-import { queryPostgres } from "@/lib/server/postgres";
+import { queryPostgres, withPostgresTransaction } from "@/lib/server/postgres";
 import { reverseGeocode } from "@/lib/server/reverse-geocode";
 import { CalendarEventType } from "@/components/alternating-care/source/api/db/types";
 
@@ -265,6 +265,8 @@ export async function uploadCarePhotos(
     takenDates?: unknown[];
     metadata?: unknown[];
     description?: unknown;
+    /** Payment proofs skip the waiting room: confirmed and tagged right away. */
+    proof?: boolean;
   },
 ) {
   if (!(await hasPhotoConsent(ownerUserId))) {
@@ -293,11 +295,11 @@ export async function uploadCarePhotos(
         insert into care_photos (
           id, owner_user_id, group_id, taken_date, description, status,
           width, height, byte_size, image_data,
-          taken_at, latitude, longitude, altitude, camera, exif
+          taken_at, latitude, longitude, altitude, camera, exif, category
         )
         values (
-          $1, $2, $3, $4, $5, 'pending', $6, $7, $8, $9,
-          $10, $11, $12, $13, $14, $15
+          $1, $2, $3, $4, $5, $16, $6, $7, $8, $9,
+          $10, $11, $12, $13, $14, $15, $17
         )
         returning ${PHOTO_COLUMNS}
       `,
@@ -317,6 +319,8 @@ export async function uploadCarePhotos(
         metadata.altitude,
         metadata.camera,
         metadata.exif,
+        options.proof ? "confirmed" : "pending",
+        options.proof ? "PAYMENT_PROOF" : "",
       ],
     );
     const photo = toPhoto(result.rows[0]);
@@ -428,10 +432,29 @@ export async function updateCarePhotos(
 
 export async function deleteCarePhoto(ownerUserId: string, id: string) {
   if (!isUuid(id)) throw new CarePhotoError("Nieprawidłowe zdjęcie.");
-  await queryPostgres(
-    "delete from care_photos where owner_user_id = $1 and id = $2",
-    [ownerUserId, id],
-  );
+  await withPostgresTransaction(async (client) => {
+    // Expenses keep their other proofs: the next one becomes the main proof.
+    await client.query(
+      `
+        update care_expenses set
+          photo_id = case
+            when photo_id = $2::uuid then (extra_photo_ids ->> 0)::uuid
+            else photo_id
+          end,
+          extra_photo_ids = case
+            when photo_id = $2::uuid then extra_photo_ids - 0
+            else extra_photo_ids - $2::text
+          end
+        where owner_user_id = $1
+          and (photo_id = $2::uuid or extra_photo_ids ? $2::text)
+      `,
+      [ownerUserId, id],
+    );
+    await client.query("delete from care_photos where owner_user_id = $1 and id = $2", [
+      ownerUserId,
+      id,
+    ]);
+  });
 }
 
 export function carePhotoErrorResponse(error: unknown) {

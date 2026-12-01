@@ -28,7 +28,7 @@ export async function DELETE(request: Request, context: Context) {
   if (typeof actorId !== "string") return actorId;
   const { id } = await context.params;
   try {
-    await deleteCareExpense(actorId, id);
+    await deleteCareExpense(actorId, id, new URL(request.url).searchParams.get("code"));
     publishCareUpdate(actorId, { kind: "expenses" });
     return new Response(null, { status: 204 });
   } catch (error) {

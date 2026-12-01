@@ -1,7 +1,8 @@
+// Shared by the settings and people pages: a centred container.
 .page {
-  width: 100%;
+  width: min(1440px, 100%);
   margin: 0 auto;
-  padding: 20px 8px 56px;
+  padding: 20px clamp(8px, 2vw, 32px) 56px;
 }
 
 @media (min-width: 1440px) {
@@ -173,41 +174,6 @@
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 }
 
-.mixDirections {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.mixDirection {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid #e1e6e9;
-  border-radius: 11px;
-  padding: 10px !important;
-  background: #fafbfb;
-  cursor: pointer;
-
-  &:hover {
-    border-color: #a8bec8;
-  }
-
-  small {
-    color: #51606c;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-}
-
-.mixDirectionSelected {
-  border-color: #2d5465;
-  background: #f0f5f7;
-  box-shadow: 0 0 0 1px #2d5465;
-}
-
 // Sample calendar days for the mixed care modes (2 and 3 caregivers).
 .mixPreview {
   display: flex;
@@ -267,6 +233,15 @@
 
 .dangerZone {
   border-color: #edc7c7;
+}
+
+// Irreversible actions sit apart, below a line under all other settings.
+.dangerDivider {
+  width: 100%;
+  height: 0;
+  margin: 40px 0 6px;
+  border: 0;
+  border-top: 1px solid #dfe5e9;
 }
 
 .dangerIcon {
@@ -591,6 +566,264 @@
   background: #fff;
   color: #7c858b;
   cursor: pointer;
+}
+
+// Caregiver card ("My"): identity header + a row of equal settings fields.
+.caregiverCard {
+  display: grid;
+  gap: 14px;
+  border: 1px solid #e2e7ea;
+  border-radius: 16px;
+  padding: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(31, 52, 61, 0.04);
+}
+
+.caregiverHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.caregiverAvatar {
+  position: relative;
+  display: grid;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #2d5465;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 0 4px #dce3e7;
+  color: #fff;
+  cursor: pointer;
+
+  img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &:focus-within {
+    box-shadow:
+      0 0 0 3px #fff,
+      0 0 0 5px #2d5465;
+  }
+}
+
+.caregiverAvatarWrap {
+  position: relative;
+  flex: none;
+}
+
+// Removes only the photo; sits on the avatar so it can't be confused with
+// removing the caregiver (trash icon in the card header).
+.caregiverPhotoRemove {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #6b7680;
+  color: #fff;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #b03a3a;
+  }
+}
+
+.caregiverInitial {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.caregiverAvatarBadge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #2d5465;
+  color: #fff;
+}
+
+.caregiverIdentity {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+
+  strong {
+    overflow: hidden;
+    color: #1f3a44;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: #788088;
+    font-size: 0.76rem;
+  }
+}
+
+.caregiverRemove {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  align-self: flex-start;
+  place-items: center;
+  border-radius: 10px;
+  color: #8a949b;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #fdecec;
+    color: #b03a3a;
+  }
+}
+
+.caregiverControls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  align-items: end;
+  gap: 10px;
+  border-top: 1px solid #eef1f4;
+  padding-top: 12px;
+
+  .otherParentToggle {
+    min-height: 40px;
+    margin: 0;
+    border-radius: 10px;
+    padding: 0 12px;
+    font-size: 0.8rem;
+
+    &[data-active='true'] {
+      border-color: #cfe0e7;
+      background: #eef5f8;
+      color: #1f4d61;
+    }
+  }
+}
+
+.caregiverField {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+
+  > span {
+    color: #788088;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  select {
+    width: 100%;
+    min-height: 40px;
+    border: 1px solid #dce3e7;
+    border-radius: 10px;
+    padding: 0 10px !important;
+    background: #fff;
+    color: #263d45;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-transform: capitalize;
+  }
+}
+
+.colorControl {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #dce3e7;
+  border-radius: 10px;
+  padding: 0 6px 0 6px;
+  background: #fff;
+
+  code {
+    flex: 1;
+    color: #59636b;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+}
+
+.colorSwatch {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.otherParentBadge {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  align-self: end;
+  justify-self: start;
+  border: 1px solid #cfe0e7;
+  border-radius: 999px;
+  padding: 0 12px;
+  background: #eef5f8;
+  color: #1f4d61;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.colorReset {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 8px;
+  color: #2d5465;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: #eef2f5;
+  }
 }
 
 .avatarError {
@@ -1057,6 +1290,14 @@
   .card {
     border-radius: 15px;
     padding: 18px;
+  }
+
+  .caregiverControls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .otherParentBadge {
+    justify-self: start;
   }
 }
 

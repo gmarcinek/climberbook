@@ -40,6 +40,7 @@ export async function POST(request: Request) {
       description: form.get("description"),
       takenDates: form.getAll("takenDates"),
       metadata: form.getAll("metadata"),
+      proof: form.get("proof") === "1",
     });
     return Response.json({ photos }, { status: 201 });
   } catch (error) {

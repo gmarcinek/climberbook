@@ -210,7 +210,7 @@ async function shrinkForUpload(file: Blob): Promise<Blob> {
 
 export async function uploadCarePhotos(
   files: File[],
-  options: { groupId?: string | null; takenDate?: string },
+  options: { groupId?: string | null; takenDate?: string; proof?: boolean },
   onProgress?: (done: number, total: number) => void,
 ) {
   const uploaded: CarePhoto[] = [];
@@ -241,6 +241,7 @@ export async function uploadCarePhotos(
       form.append('metadata', JSON.stringify(metadata));
     }
     if (options.groupId) form.append('groupId', options.groupId);
+    if (options.proof) form.append('proof', '1');
     const { photos } = await photoRequest<{ photos: CarePhoto[] }>(
       '/api/care/photos',
       { method: 'POST', body: form },

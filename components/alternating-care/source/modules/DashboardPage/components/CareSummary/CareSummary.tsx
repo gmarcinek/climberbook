@@ -8,33 +8,15 @@ import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useCareHandoffMode } from '@utils/useCareHandoffMode';
 import { useCareAvatars } from '@utils/useCareAvatars';
-import { careSubjectOf } from '@utils/careGroups';
+import { careAppliesToWard, careSubjectOf, parseCareGroup } from '@utils/careGroups';
 import { otherParentSubjectId, useOtherParent } from '@utils/useOtherParent';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ChevronLeft } from 'lucide-react';
 import { CareDate } from '../CareDate/CareDate';
+import { careSummaryI18n } from './careSummary.i18n';
 import styles from './CareSummary.module.scss';
 
 const DEFAULT_WINDOW_DAYS = 120;
-const POLISH_MONTHS_GENITIVE = [
-  'stycznia',
-  'lutego',
-  'marca',
-  'kwietnia',
-  'maja',
-  'czerwca',
-  'lipca',
-  'sierpnia',
-  'września',
-  'października',
-  'listopada',
-  'grudnia',
-] as const;
-
-const formatPolishDate = (date: dayjs.Dayjs, withYear = true) =>
-  `${date.format('DD')} ${POLISH_MONTHS_GENITIVE[date.month()]}${
-    withYear ? ` ${date.format('YYYY')}` : ''
-  }`;
 
 const formatNumericDate = (date: dayjs.Dayjs) => date.format('DD.MM.YYYY');
 
@@ -47,6 +29,8 @@ interface CareSummaryProps {
   /** Micro variant: called when any button is clicked. */
   onExpand?: () => void;
   microContent?: ReactNode;
+  /** Wards listed in the card with their current caregiver. */
+  wards?: { id: string; name: string }[];
 }
 
 export const CareSummary = ({
@@ -57,9 +41,11 @@ export const CareSummary = ({
   section = 'all',
   onExpand,
   microContent,
+  wards,
 }: CareSummaryProps) => {
   const { user, language } = useAppContext();
   const isEnglish = language === 'en';
+  const i18n = careSummaryI18n[isEnglish ? 'en' : 'pl'];
   const firstName = user.name.trim().split(/\s+/)[0];
   const today = dayjs().format(dateFormat);
   const { mode } = useCareHandoffMode();
@@ -112,18 +98,47 @@ export const CareSummary = ({
       }),
   });
 
+  const ownSubject = `self:${user.id}`;
+  const otherSubject = otherParentSubjectId(otherParent);
+  const buildSubjectsByDate = (scopeWardId: string | null) => {
+    const byDate = new Map<string, { subject: string; specific: boolean }>();
+    for (const event of query.data ?? []) {
+      if (event.type !== CalendarEventType.Alternating) continue;
+      if (!careAppliesToWard(event.groupId, scopeWardId)) continue;
+      const specific =
+        event.groupId !== 'ALTERNATING' && Boolean(parseCareGroup(event.groupId)?.wardId);
+      // For one ward its individual care overrides the shared plan; for the
+      // family-wide view the shared plan wins.
+      const current = byDate.get(event.date);
+      if (current && (scopeWardId ? current.specific && !specific : !current.specific && specific)) {
+        continue;
+      }
+      byDate.set(event.date, {
+        subject: careSubjectOf(event.groupId, ownSubject),
+        specific,
+      });
+    }
+    return new Map([...byDate].map(([date, value]) => [date, value.subject]));
+  };
+
+  // Who currently cares for each ward and until when.
+  const wardCare = useMemo(() => {
+    if (!query.data || !wards?.length) return [];
+    return wards.map((ward) => {
+      const subjects = buildSubjectsByDate(ward.id);
+      const subjectAt = (offset: number) =>
+        subjects.get(dayjs(today).add(offset, 'day').format(dateFormat)) ?? otherSubject;
+      const subject = subjectAt(0);
+      let forward = 1;
+      while (forward <= futureWindowDays && subjectAt(forward) === subject) forward += 1;
+      return { ward, subject, to: dayjs(today).add(forward - 1, 'day') };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.data, wards, today, futureWindowDays, ownSubject, otherSubject]);
+
   const summary = useMemo(() => {
     if (!query.data) return null;
-    const ownSubject = `self:${user.id}`;
-    const otherSubject = otherParentSubjectId(otherParent);
-    const subjectsByDate = new Map(
-      query.data
-        .filter((event) => event.type === CalendarEventType.Alternating)
-        .map((event) => [
-          event.date,
-          careSubjectOf(event.groupId, ownSubject),
-        ])
-    );
+    const subjectsByDate = buildSubjectsByDate(null);
     if (subjectsByDate.size === 0) return null;
     const subjectAt = (date: dayjs.Dayjs) =>
       subjectsByDate.get(date.format(dateFormat)) ?? otherSubject;
@@ -171,6 +186,7 @@ export const CareSummary = ({
       ranges,
       nextStart: dayjs(today).add(forward, 'day'),
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     futureWindowDays,
     otherParent.userId,
@@ -182,7 +198,7 @@ export const CareSummary = ({
     windowDays,
   ]);
 
-  const expandLabel = isEnglish ? 'Expand widgets' : 'Rozwiń widżety';
+  const expandLabel = i18n.expandWidgets;
   const microExpandButton = (
     <button
       type='button'
@@ -206,8 +222,29 @@ export const CareSummary = ({
 
   if (query.isLoading) {
     return (
-      <section className={styles.card}>
-        {isEnglish ? 'Loading…' : 'Ładowanie…'}
+      <section
+        className={styles.card}
+        aria-busy='true'
+        aria-label={i18n.loading}
+      >
+        {section !== 'upcoming' && (
+          <>
+            <div className={`${styles.skeleton} ${styles.skeletonHero}`}>
+              <span className={styles.skeletonLine} style={{ width: '55%' }} />
+              <span className={styles.skeletonRow}>
+                <span className={styles.skeletonCircle} />
+                <span className={styles.skeletonLine} style={{ width: '45%' }} />
+              </span>
+              <span className={styles.skeletonLine} style={{ width: '70%' }} />
+            </div>
+            <div className={`${styles.skeleton} ${styles.skeletonBlock}`} />
+            <div className={`${styles.skeleton} ${styles.skeletonBlock}`} />
+          </>
+        )}
+        {section === 'upcoming' &&
+          [0, 1, 2, 3].map((item) => (
+            <div key={item} className={`${styles.skeleton} ${styles.skeletonListItem}`} />
+          ))}
       </section>
     );
   }
@@ -216,48 +253,48 @@ export const CareSummary = ({
     return (
       <section className={`${styles.card} ${styles.emptyCare}`}>
         <div>
-          <span className={styles.label}>
-            {isEnglish ? 'Care plan' : 'Plan opieki'}
-          </span>
-          <strong>
-            {isEnglish
-              ? 'No care is scheduled yet'
-              : 'Brak zaplanowanej opieki'}
-          </strong>
-          <p>
-            {isEnglish
-              ? 'Set a recurring plan or correct individual calendar days.'
-              : 'Ustal plan cykliczny albo popraw pojedyncze dni kalendarza.'}
-          </p>
+          <span className={styles.label}>{i18n.carePlan}</span>
+          <strong>{i18n.noCareScheduled}</strong>
+          <p>{i18n.noCareHint}</p>
         </div>
         {action}
       </section>
     );
   }
 
-  const mineLabel = firstName
-    ? `${firstName} · ${isEnglish ? 'Me' : 'Ja'}`
-    : isEnglish
-      ? 'You'
-      : 'Ja';
+  const mineLabel = firstName ? `${firstName} · ${i18n.me}` : i18n.you;
   const holder =
     caregiversBySubject[summary.currentSubject]?.name ||
-    (summary.isMine
-      ? mineLabel
-      : otherParent.name || (isEnglish ? 'Other parent' : 'Drugi rodzic'));
+    (summary.isMine ? mineLabel : otherParent.name || i18n.otherParent);
   const currentRole =
-    caregiversBySubject[summary.currentSubject]?.role ||
-    (isEnglish ? 'Parent' : 'Rodzic');
+    caregiversBySubject[summary.currentSubject]?.role || i18n.parent;
   const currentAvatar = summary.isMine
     ? avatars.mine
     : getAvatar('other', summary.currentSubject.split(':').slice(1).join(':'));
 
   const rangeLabel = (subjectId: string, isMine: boolean) =>
     caregiversBySubject[subjectId]?.name ||
-    (isMine
-      ? mineLabel
-      : otherParent.name || (isEnglish ? 'Other parent' : 'Drugi rodzic'));
+    (isMine ? mineLabel : otherParent.name || i18n.otherParent);
   const nextRange = summary.ranges[1];
+
+  // Viewer-centric headline: "you care for …" or "who cares for whom".
+  const wardHeadline = (() => {
+    if (!wardCare.length) return null;
+    const mine = wardCare.filter((item) => item.subject === ownSubject);
+    if (mine.length) return i18n.youCareFor(mine.map((item) => item.ward.name));
+    const byCaregiver = new Map<string, string[]>();
+    for (const item of wardCare) {
+      byCaregiver.set(item.subject, [...(byCaregiver.get(item.subject) ?? []), item.ward.name]);
+    }
+    return i18n.othersCare(
+      [...byCaregiver].map(([subject, names]) =>
+        i18n.caregiverFor(
+          rangeLabel(subject, false).replace(/ · .+$/, '').trim().split(/\s+/)[0],
+          names,
+        ),
+      ),
+    );
+  })();
   const nextAvatar = nextRange
     ? nextRange.isMine
       ? avatars.mine
@@ -272,9 +309,7 @@ export const CareSummary = ({
     mode === 'half-day'
       ? (elapsedDays + 0.5) / totalDays
       : (elapsedDays + 1) / totalDays;
-  const handoffCountdown = isEnglish
-    ? `in ${daysUntilHandoff} ${daysUntilHandoff === 1 ? 'day' : 'days'}`
-    : `za ${daysUntilHandoff} ${daysUntilHandoff === 1 ? 'dzień' : 'dni'}`;
+  const handoffCountdown = i18n.inDays(daysUntilHandoff);
 
   if (section === 'micro') {
     const holderName = holder.replace(/ · .+$/, '');
@@ -295,22 +330,20 @@ export const CareSummary = ({
               {holder.charAt(0).toUpperCase()}
             </span>
           )}
-          <small className={styles.microAvatarLabel}>
-            {isEnglish ? 'CARE' : 'OPIEKA'}
-          </small>
+          <small className={styles.microAvatarLabel}>{i18n.careMicro}</small>
         </button>
         <button
           type='button'
           className={`${styles.microButton} ${styles.microToday}`}
           onClick={onExpand}
-          title={isEnglish ? 'Care days' : 'Dni opieki'}
+          title={i18n.careDays}
           aria-label={`${expandLabel}: ${currentDay}/${totalDays}`}
         >
           <span className={styles.microValue}>
             <strong>
               {currentDay}/{totalDays}
             </strong>
-            <small>{isEnglish ? 'days' : 'dni'}</small>
+            <small>{i18n.dayUnit(totalDays)}</small>
             <span className={styles.microProgress} aria-hidden>
               <span style={{ width: `${progress * 100}%` }} />
             </span>
@@ -320,21 +353,13 @@ export const CareSummary = ({
           type='button'
           className={`${styles.microButton} ${styles.microExchange}`}
           onClick={onExpand}
-          title={`${isEnglish ? 'Next handoff' : 'Wymiana'} ${handoffCountdown}`}
+          title={`${i18n.nextHandoff} ${handoffCountdown}`}
           aria-label={`${expandLabel}: ${daysUntilHandoff}d`}
         >
           <span className={`${styles.microValue} ${styles.microExchangeValue}`}>
             <ArrowLeftRight size={14} aria-hidden />
             <strong>{daysUntilHandoff}</strong>
-            <small>
-              {isEnglish
-                ? daysUntilHandoff === 1
-                  ? 'day'
-                  : 'days'
-                : daysUntilHandoff === 1
-                  ? 'dzień'
-                  : 'dni'}
-            </small>
+            <small>{i18n.dayUnit(daysUntilHandoff)}</small>
           </span>
         </button>
         {microContent}
@@ -342,7 +367,7 @@ export const CareSummary = ({
           type='button'
           className={styles.microDate}
           onClick={onExpand}
-          title={isEnglish ? 'Today' : 'Dzisiaj'}
+          title={i18n.today}
           aria-label={expandLabel}
         >
           <CareDate date={dayjs(today)} isEnglish={isEnglish} />
@@ -355,28 +380,12 @@ export const CareSummary = ({
     to: dayjs.Dayjs,
     openEnded: boolean
   ) => {
-    const locale = isEnglish ? 'en' : 'pl';
-    const localizedFrom = from.locale(locale);
-    const localizedTo = to.locale(locale);
-
-    if (openEnded) {
-      return isEnglish
-        ? `${localizedFrom.format('DD MMMM YYYY')}–…`
-        : `${formatPolishDate(from)}–…`;
-    }
-    if (from.isSame(to, 'month')) {
-      return isEnglish
-        ? `${localizedFrom.format('DD')}-${localizedTo.format('DD MMMM YYYY')}`
-        : `${localizedFrom.format('DD')}-${formatPolishDate(to)}`;
-    }
+    if (openEnded) return `${i18n.formatDate(from)}–…`;
+    if (from.isSame(to, 'month')) return `${from.format('DD')}-${i18n.formatDate(to)}`;
     if (from.isSame(to, 'year')) {
-      return isEnglish
-        ? `${localizedFrom.format('DD MMMM')}-${localizedTo.format('DD MMMM YYYY')}`
-        : `${formatPolishDate(from, false)}-${formatPolishDate(to)}`;
+      return `${i18n.formatDate(from, false)}-${i18n.formatDate(to)}`;
     }
-    return isEnglish
-      ? `${localizedFrom.format('DD MMMM YYYY')}-${localizedTo.format('DD MMMM YYYY')}`
-      : `${formatPolishDate(from)}-${formatPolishDate(to)}`;
+    return `${i18n.formatDate(from)}-${i18n.formatDate(to)}`;
   };
 
   return (
@@ -385,16 +394,20 @@ export const CareSummary = ({
       {section !== 'upcoming' && (
         <>
       <div className={styles.currentCare}>
+        {wardHeadline ? (
+          <span className={styles.label}>{wardHeadline}</span>
+        ) : (
         <span className={styles.label}>
           <span className={styles.full}>
-            {isEnglish ? 'Care provided by' : 'Opiekę sprawuje teraz'}
+            {i18n.careProvidedBy}
             {currentRole && ` - ${currentRole}`}
           </span>
           <span className={styles.short}>
-            {isEnglish ? 'Care by' : 'Opiekę sprawuje'}
+            {i18n.careBy}
             {currentRole && ` ${currentRole}`}
           </span>
         </span>
+        )}
         <div className={styles.currentCarePerson}>
           <span className={styles.currentCareAvatar} aria-hidden>
             {currentAvatar ? (
@@ -416,16 +429,10 @@ export const CareSummary = ({
         </div>
         <div className={styles.range}>
           <span className={styles.full}>
-            {isEnglish ? 'From ' : 'Od '}
-            {isEnglish
-              ? summary.startDate.locale('en').format('MMM D, YYYY')
-              : formatPolishDate(summary.startDate)}
+            {i18n.from} {i18n.formatLongDate(summary.startDate)}
           </span>
           <span className={styles.full}>
-            {isEnglish ? 'to ' : 'do '}
-            {isEnglish
-              ? summary.currentTo.locale('en').format('MMM D, YYYY')
-              : formatPolishDate(summary.currentTo)}
+            {i18n.to} {i18n.formatLongDate(summary.currentTo)}
           </span>
           <span className={styles.short}>
             {formatNumericDate(summary.startDate)}
@@ -434,14 +441,38 @@ export const CareSummary = ({
             {formatNumericDate(summary.currentTo)}
           </span>
         </div>
+        {wardCare.length > 0 && (
+          <ul
+            className={styles.wardCareList}
+            aria-label={i18n.carePerChild}
+          >
+            {wardCare.map(({ ward, subject, to }) => {
+              const isMine = subject === ownSubject;
+              const avatar = isMine
+                ? avatars.mine
+                : getAvatar('other', subject.split(':').slice(1).join(':'));
+              const name = rangeLabel(subject, isMine).replace(/ · .+$/, '');
+              return (
+                <li key={ward.id}>
+                  <strong>{ward.name}</strong>
+                  <span className={styles.wardCareAvatar} aria-hidden>
+                    {avatar ? <img src={avatar} alt='' /> : name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className={styles.wardCareName}>{name}</span>
+                  <small>
+                    {i18n.until} {to.format('DD.MM')}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
 
       <div className={styles.todayPanel}>
         <div className={styles.todayRow}>
           <div className={styles.todayCopy}>
-            <span className={styles.todayLabel}>
-              {isEnglish ? 'Today is' : 'Dzisiaj jest'}
-            </span>
+            <span className={styles.todayLabel}>{i18n.todayIs}</span>
             <CareDate date={dayjs(today)} isEnglish={isEnglish} />
           </div>
           <span className={styles.todayDivider} aria-hidden />
@@ -449,13 +480,13 @@ export const CareSummary = ({
             <strong>
               {currentDay}/{totalDays}
             </strong>
-            <small>{isEnglish ? 'care days' : 'dni opieki'}</small>
+            <small>{i18n.careDaysCounter}</small>
           </span>
         </div>
         <div
           className={styles.exchangeProgress}
           role='progressbar'
-          aria-label={isEnglish ? 'Current care progress' : 'Postęp bieżącej opieki'}
+          aria-label={i18n.currentCareProgress}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
@@ -467,7 +498,7 @@ export const CareSummary = ({
       <div className={styles.exchangeSection}>
         <div className={styles.exchange}>
           <span className={styles.upcomingTitle}>
-            {isEnglish ? 'Next handoff' : 'Wymiana'} {handoffCountdown}
+            {i18n.nextHandoff} {handoffCountdown}
           </span>
           <div className={styles.exchangeDateRow}>
             <div className={styles.exchangeDate}>
@@ -504,11 +535,7 @@ export const CareSummary = ({
 
       {section !== 'overview' && (
       <div className={styles.upcoming}>
-        <span className={styles.upcomingTitle}>
-          {isEnglish
-            ? 'Planned care handoffs'
-            : 'Zaplanowane wymiany opieki'}
-        </span>
+        <span className={styles.upcomingTitle}>{i18n.plannedHandoffs}</span>
         {summary.ranges.slice(1, upcomingLimit).map((range) => {
           const duration = range.to.diff(range.from, 'day') + 1;
           const rangeAvatar = range.isMine
@@ -538,10 +565,7 @@ export const CareSummary = ({
                     )}
                     <small className={styles.upcomingCaregiverRole}>
                       {' '}·{' '}
-                      {caregiversBySubject[range.subjectId]?.role ||
-                        (range.isMine
-                          ? (isEnglish ? 'Parent' : 'Rodzic')
-                          : (isEnglish ? 'Parent' : 'Rodzic'))}
+                      {caregiversBySubject[range.subjectId]?.role || i18n.parent}
                     </small>
                   </strong>
                 </div>

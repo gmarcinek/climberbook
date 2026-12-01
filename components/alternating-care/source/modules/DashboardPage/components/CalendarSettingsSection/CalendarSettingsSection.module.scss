@@ -137,7 +137,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-bottom: 8px;
+  padding: 0 4px;
 }
 
 .calendarShortcut {
@@ -306,6 +306,12 @@
   }
 }
 
+// Plain separator line between menu sections.
+.calendarsDivider {
+  margin: 6px 8px;
+  border-top: 1px solid #e4e9ee;
+}
+
 .calendarAvatar {
   display: inline-grid;
   width: 24px;
@@ -373,6 +379,24 @@
   }
 }
 
+@container (max-width: 600px) {
+  // Too narrow for the name: only the ward avatar stays (name in the tooltip).
+  // Saved shortcuts have no avatar, so they keep their name.
+  .activeCalendar:not([data-plain]) {
+    padding: 3px;
+
+    .activeCalendarLabel {
+      display: none;
+    }
+  }
+
+  .activeCalendar[data-plain] .activeCalendarLabel {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 @container (max-width: 760px) {
   .settings {
     display: grid !important;
@@ -412,6 +436,17 @@
 @media (max-width: 767px) {
   .rangeNavigation {
     display: none !important;
+  }
+
+  .settings {
+    padding: 0;
+  }
+
+  .calendarsPanel {
+    width: min(360px, calc(100vw - 16px));
+    min-width: 0;
+    max-height: calc(var(--app-viewport-height, 100vh) - 140px);
+    overflow-y: auto;
   }
 }
 

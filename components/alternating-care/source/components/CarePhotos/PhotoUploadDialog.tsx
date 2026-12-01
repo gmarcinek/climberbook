@@ -4,6 +4,7 @@ import { useAppContext } from '@app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CARE_PHOTOS_QUERY_KEY,
+  CarePhoto,
   getPhotoConsent,
   isHeicFile,
   isImageFile,
@@ -25,7 +26,7 @@ export { formatEventOption, sortByProximity, toEventOptions } from './eventOptio
 
 interface PhotoUploadDialogProps {
   onClose: () => void;
-  onUploaded?: (count: number) => void;
+  onUploaded?: (count: number, photos: CarePhoto[]) => void;
   /** Pre-selected event the photos belong to. */
   groupId?: string;
   eventOptions?: PhotoEventOption[];
@@ -84,7 +85,7 @@ export const PhotoUploadDialog = ({
         (done, total) => setProgress({ done, total }),
       );
       await queryClient.invalidateQueries({ queryKey: CARE_PHOTOS_QUERY_KEY });
-      onUploaded?.(photos.length);
+      onUploaded?.(photos.length, photos);
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
@@ -150,8 +151,8 @@ export const PhotoUploadDialog = ({
           </strong>
           <small>
             {isEnglish
-              ? 'Many at once. They go to the waiting room, where you describe and confirm them.'
-              : 'Możesz dodać wiele naraz. Trafią do poczekalni, gdzie je opiszesz i zatwierdzisz.'}
+              ? 'Many at once. They go to "To approve", where you describe and confirm them.'
+              : 'Możesz dodać wiele naraz. Trafią do „Do zatwierdzenia”, gdzie je opiszesz i zatwierdzisz.'}
           </small>
           <input
             ref={inputRef}
@@ -224,7 +225,7 @@ export const PhotoUploadDialog = ({
             <Upload size={15} aria-hidden />
             {isEnglish
               ? `Upload ${files.length || ''}`
-              : `Wyślij ${files.length || ''} do poczekalni`}
+              : `Wyślij ${files.length || ''}`}
           </button>
         </footer>
       </section>

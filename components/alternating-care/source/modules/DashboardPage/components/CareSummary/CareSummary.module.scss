@@ -255,6 +255,63 @@
     color: rgba(255, 248, 237, 0.82);
   }
 
+  .wardCareList {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.24);
+    padding: 10px 0 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1.4fr) auto;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+      font-size: 0.84rem;
+    }
+
+    strong {
+      overflow: hidden;
+      font-weight: 800;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      color: rgba(255, 250, 242, 0.82);
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
+  .wardCareAvatar {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    overflow: hidden;
+    border: 1.5px solid rgba(255, 255, 255, 0.72);
+    border-radius: 50%;
+    background: rgba(31, 52, 61, 0.22);
+    font-size: 0.72rem;
+    font-weight: 700;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .wardCareName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .currentCarePerson {
     display: flex;
     align-items: center;
@@ -713,5 +770,74 @@
 
   .microControl:hover {
     background: #e6e9ea;
+  }
+}
+@keyframes skeletonShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.skeleton,
+.skeletonLine,
+.skeletonCircle {
+  background: linear-gradient(90deg, #eef1f4 25%, #f8f9fb 50%, #eef1f4 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.skeletonHero {
+  display: grid;
+  gap: 14px;
+  border-radius: 16px;
+  padding: 18px 20px;
+  background: linear-gradient(90deg, #ece6f6 25%, #f4f0fa 50%, #ece6f6 75%);
+  background-size: 200% 100%;
+
+  .skeletonLine,
+  .skeletonCircle {
+    background: rgba(255, 255, 255, 0.7);
+    animation: none;
+  }
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.skeletonLine {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.skeletonCircle {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.skeletonBlock {
+  height: 72px;
+  border-radius: 14px;
+}
+
+.skeletonListItem {
+  height: 52px;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .skeletonLine,
+  .skeletonCircle {
+    animation: none;
   }
 }

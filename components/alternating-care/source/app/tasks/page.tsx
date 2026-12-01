@@ -10,6 +10,7 @@ import PageContainer from '@components/PageContainer/PageContainer';
 import { TimelineEventDialog } from '@app/timeline/TimelineEventDialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarPlus,
   Check,
   CheckCircle2,
   CheckSquare2,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
+import { todoToEvent } from '@utils/todoToEvent';
 import styles from './tasks.module.scss';
 
 export default function TasksPage() {
@@ -28,6 +30,7 @@ export default function TasksPage() {
   const [isAddingTask, setIsAddingTask] = useState(false);
   const [updatingGroup, setUpdatingGroup] = useState<string | null>(null);
   const [draggedGroup, setDraggedGroup] = useState<string | null>(null);
+  const [convertingGroup, setConvertingGroup] = useState<CalendarEvent[] | null>(null);
   const todosQuery = useQuery({
     queryKey: ['careTodos'],
     queryFn: () => listCareEvents({ type: CalendarEventType.Todo }),
@@ -124,6 +127,24 @@ export default function TasksPage() {
           </strong>
           {todo.description && <p>{renderDescription(todo.description)}</p>}
         </div>
+        <button
+          type="button"
+          onClick={() =>
+            setConvertingGroup(
+              events
+                .filter((event) => event.groupId === todo.groupId)
+                .map((event) => todoToEvent(event)),
+            )
+          }
+          aria-label={isEnglish ? 'Turn into an event' : 'Zamień na wydarzenie'}
+          title={
+            isEnglish
+              ? 'Turn into an event (time, place, costs)'
+              : 'Zamień na wydarzenie (czas, miejsce, koszty)'
+          }
+        >
+          <CalendarPlus size={17} />
+        </button>
         <button
           type="button"
           disabled={updatingGroup === todo.groupId}
@@ -302,6 +323,17 @@ export default function TasksPage() {
               </ul>
             </section>
           </div>
+        )}
+        {convertingGroup && (
+          <TimelineEventDialog
+            groupEvents={convertingGroup}
+            redirectAfterSave="/alternating-care/tasks"
+            onClose={() => setConvertingGroup(null)}
+            onSaved={() => {
+              void queryClient.invalidateQueries({ queryKey: ['careTodos'] });
+              void queryClient.invalidateQueries({ queryKey: ['careEvents'] });
+            }}
+          />
         )}
       </main>
     </PageContainer>

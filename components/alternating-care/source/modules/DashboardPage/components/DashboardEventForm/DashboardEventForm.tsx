@@ -65,11 +65,14 @@ interface DashboardEventFormProps {
   hideSelectionSummary?: boolean;
   renderRangeFields?: (fields: {
     isAllDay: boolean;
+    isPoint: boolean;
     startTime: string;
     endTime: string;
     setStartTime: (value: string) => void;
     setEndTime: (value: string) => void;
   }) => ReactNode;
+  /** Called when the user switches to a point-in-time event (no end). */
+  onPointModeSelected?: () => void;
   twoColumn?: boolean;
   /** Extra validation before saving; returning false cancels it. */
   beforeSubmit?: () => boolean;
@@ -99,6 +102,7 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
     afterFields,
     beforeVisibility,
     renderRangeFields,
+    onPointModeSelected,
     hideCancel = false,
     footerActions,
     hideSelectionSummary = false,
@@ -138,6 +142,8 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
     setType,
     isAllDay,
     setIsAllDay,
+    isPoint,
+    setIsPoint,
     startTime,
     setStartTime,
     endTime,
@@ -381,7 +387,9 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                           ? language === 'pl'
                             ? 'Cały dzień'
                             : 'All day'
-                          : `${startTime} – ${endTime}`}
+                          : isPoint
+                            ? startTime
+                            : `${startTime} – ${endTime}`}
                       </strong>
                       {' · '}
                       <span>
@@ -433,23 +441,43 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                         type='radio'
                         name='event-time-mode'
                         checked={isAllDay}
-                        onChange={() => setIsAllDay(true)}
+                        onChange={() => {
+                          setIsAllDay(true);
+                          setIsPoint(false);
+                        }}
                       />
-                      Całodniowe
+                      {language === 'pl' ? 'Całodniowe' : 'All day'}
                     </label>
                     <label>
                       <input
                         type='radio'
                         name='event-time-mode'
-                        checked={!isAllDay}
-                        onChange={() => setIsAllDay(false)}
+                        checked={!isAllDay && !isPoint}
+                        onChange={() => {
+                          setIsAllDay(false);
+                          setIsPoint(false);
+                        }}
                       />
-                      Godzinowe
+                      {language === 'pl' ? 'Godzinowe' : 'Timed'}
+                    </label>
+                    <label>
+                      <input
+                        type='radio'
+                        name='event-time-mode'
+                        checked={!isAllDay && isPoint}
+                        onChange={() => {
+                          setIsAllDay(false);
+                          setIsPoint(true);
+                          onPointModeSelected?.();
+                        }}
+                      />
+                      {language === 'pl' ? 'Punktowe' : 'Point in time'}
                     </label>
                   </div>
                     {renderRangeFields ? (
                     renderRangeFields({
                       isAllDay,
+                      isPoint,
                       startTime,
                       endTime,
                       setStartTime,
@@ -458,13 +486,14 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                   ) : !isAllDay ? (
                     <div className={styles.timeRange}>
                       <label>
-                        Od
+                        {isPoint ? (language === 'pl' ? 'O' : 'At') : 'Od'}
                         <input
                           type='time'
                           value={startTime}
                           onChange={(event) => setStartTime(event.target.value)}
                         />
                       </label>
+                      {!isPoint && (
                       <label>
                         Do
                         <input
@@ -474,6 +503,7 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                           onChange={(event) => setEndTime(event.target.value)}
                         />
                       </label>
+                      )}
                     </div>
                     ) : null}
                   </section>

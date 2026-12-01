@@ -12,7 +12,7 @@ export default function PageContainer(props: PageContainerProps) {
   const { isFullWidth, scrollable, children } = props;
   const pageContainerClasses = classNames(
     styles.pageContainer,
-    'container mx-auto mb-10 flex flex-col px-4',
+    'container mx-auto mb-10 flex flex-col px-2 md:px-4',
     {
       [styles.isFullWidth]: isFullWidth,
     }

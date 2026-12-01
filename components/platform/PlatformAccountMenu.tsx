@@ -181,6 +181,15 @@ export function PlatformAccountMenu({
                 ))}
               </div>
               <div className={styles.actions}>
+                {/* Phones have no separate apps button; it lives in this menu. */}
+                <button
+                  type="button"
+                  className={styles.appsAction}
+                  onClick={() => setOpenPanel("apps")}
+                >
+                  <Grid3X3 size={16} aria-hidden />
+                  Aplikacje platformy
+                </button>
                 <Link href="/settings">
                   <Settings size={16} aria-hidden />
                   Ustawienia platformy

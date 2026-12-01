@@ -277,3 +277,17 @@
 .actions button:hover {
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
+
+.actions .appsAction {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .root .iconButton {
+    display: none;
+  }
+
+  .actions .appsAction {
+    display: flex;
+  }
+}

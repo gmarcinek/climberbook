@@ -47,9 +47,15 @@ import { useCareHandoffMode } from '@utils/useCareHandoffMode';
 import {
   CARE_EXPENSES_QUERY_KEY,
   CareExpense,
+  ExpenseStatus,
+  expenseColor,
+  expenseStatus,
+  formatSignedAmount,
   formatTotals,
   listCareExpenses,
 } from '@utils/careExpenses';
+import { ExpenseDialog } from '@components/Expenses/ExpenseDialog';
+import { getEventTypeColor } from '../DashboardEventForm/eventTypeColors';
 import { useQuery } from '@tanstack/react-query';
 import classNames from 'classnames';
 import { toast } from 'react-toastify';
@@ -59,6 +65,15 @@ import styles from './DayPlanPanel.module.scss';
 
 // 'next7' is a rolling 7 days from the focused date (not a calendar week).
 type PlanRange = 'day' | 'week' | 'next7' | 'month';
+
+// Expenses with their own date show as point entries; their group id is virtual.
+const EXPENSE_EVENT_PREFIX = 'expense:';
+
+const expenseStatusLabels: Record<Exclude<ExpenseStatus, null>, { pl: string; en: string }> = {
+  confirmed: { pl: 'Potwierdzone', en: 'Confirmed' },
+  planned: { pl: 'Zaplanowane', en: 'Planned' },
+  unconfirmed: { pl: 'Brak potwierdzenia', en: 'Not confirmed' },
+};
 
 interface DayPlanPanelProps {
   events: CalendarEvent[];
@@ -82,6 +97,8 @@ interface DayPlanPanelProps {
   hideMonthRange?: boolean;
   /** Hides the "N days selected" badge in the topbar. */
   hideSelectionInfo?: boolean;
+  /** Slide-down strip on top of the topbar: selected days + add button. */
+  selectionBar?: boolean;
   /** Replaces the topbar add button with a per-day add action in tiles. */
   dayAddActions?: boolean;
   /** Wards whose custody bars are shown (all when omitted). */
@@ -355,7 +372,7 @@ function darkenColor(color: string, amount = 0.28) {
 }
 
 export function DayPlanPanel({
-  events,
+  events: calendarEvents,
   selectedDates,
   planWidth,
   onDatesChange,
@@ -372,6 +389,7 @@ export function DayPlanPanel({
   monthWeekColumns: monthWeekColumnsProp = false,
   hideMonthRange: hideMonthRangeProp = false,
   hideSelectionInfo = false,
+  selectionBar = false,
   dayAddActions = false,
   visibleWardIds,
   initialRange = 'day',
@@ -381,7 +399,7 @@ export function DayPlanPanel({
 }: DayPlanPanelProps) {
   const { language, user } = useAppContext();
   const { searchParams } = useAppSearchParams();
-  // Phones: day view is the hourly timeline, week and month are tile lists.
+  // Phones: day, week and month are all tile lists.
   const { isMobile } = useBreakpoints();
   const weekListView = weekListViewProp || isMobile;
   const monthWeekColumns = monthWeekColumnsProp && !isMobile;
@@ -395,6 +413,8 @@ export function DayPlanPanel({
     selectedDate ? clampToToday(selectedDate) : today,
   );
   const [range, setRange] = useState<PlanRange>(initialRange);
+  // Phones show a single day as a compact list instead of the hourly timeline.
+  const dayTimeline = range === 'day' && !isMobile;
   // Week and +7 share the 7-day layouts (grid, custody rows, navigation step).
   const isWeekLike = range === 'week' || range === 'next7';
   const [isEventFormVisible, setIsEventFormVisible] = useState(false);
@@ -409,19 +429,63 @@ export function DayPlanPanel({
   const expenseTotals = useMemo(() => {
     const byGroup = new Map<string, CareExpense[]>();
     (expensesQuery.data ?? []).forEach((expense) => {
-      if (!expense.groupId) return;
-      byGroup.set(expense.groupId, [
-        ...(byGroup.get(expense.groupId) ?? []),
-        expense,
-      ]);
+      const key =
+        expense.groupId ?? (expense.date ? `${EXPENSE_EVENT_PREFIX}${expense.id}` : null);
+      if (!key) return;
+      byGroup.set(key, [...(byGroup.get(key) ?? []), expense]);
     });
     return new Map(
       [...byGroup].map(([groupId, list]) => [
         groupId,
-        formatTotals(list, language),
+        list.length === 1
+          ? formatSignedAmount(list[0], `self:${user.id}`, language)
+          : formatTotals(list, language),
       ]),
     );
-  }, [expensesQuery.data, language]);
+  }, [expensesQuery.data, language, user.id]);
+  const expensesById = useMemo(
+    () => new Map((expensesQuery.data ?? []).map((expense) => [expense.id, expense])),
+    [expensesQuery.data],
+  );
+  const [editedExpense, setEditedExpense] = useState<CareExpense>();
+  // Expenses, alimony and recurring payments with their own date, coloured by
+  // their proof state (planned / confirmed / overdue without confirmation).
+  const events = useMemo(() => {
+    const todayKey = dayjs().format('YYYY-MM-DD');
+    const expenseEvents = (expensesQuery.data ?? [])
+      .filter((expense) => expense.date && !expense.groupId)
+      .map((expense): CalendarEvent => {
+        const background =
+          expenseColor(expense, todayKey) ?? getEventTypeColor(CalendarEventType.Expense);
+        const startTime = expense.time ?? undefined;
+        return {
+          id: `${EXPENSE_EVENT_PREFIX}${expense.id}`,
+          groupId: `${EXPENSE_EVENT_PREFIX}${expense.id}`,
+          date: expense.date as string,
+          type: CalendarEventType.Expense,
+          issuer: 'expense',
+          creationTime: expense.createdAt,
+          name:
+            expense.name ||
+            (expense.kind === 'alimony'
+              ? language === 'en'
+                ? 'Alimony'
+                : 'Alimenty'
+              : language === 'en'
+                ? 'Expense'
+                : 'Wydatek'),
+          description: expense.description,
+          startTime,
+          style: { background, color: '#FFFFFF', startTime },
+        };
+      });
+    return expenseEvents.length ? [...calendarEvents, ...expenseEvents] : calendarEvents;
+  }, [calendarEvents, expensesQuery.data, language]);
+  const expenseOfEvent = (event?: CalendarEvent) =>
+    event?.groupId.startsWith(EXPENSE_EVENT_PREFIX)
+      ? expensesById.get(event.groupId.slice(EXPENSE_EVENT_PREFIX.length))
+      : undefined;
+  const detailExpense = expenseOfEvent(detailEvent);
   // Who has care today and when the next handover is (per the loaded data).
   const { wards } = useCareWards();
   const caregivers = useCaregivers();
@@ -512,6 +576,7 @@ export function DayPlanPanel({
     return now.getHours() * 60 + now.getMinutes();
   });
   const planBodyRef = useRef<HTMLDivElement>(null);
+  const lastSelectionRef = useRef<string[]>([]);
   // Collapses the week view's sticky strip (custody + all-day events).
   const [isTopStripCollapsed, setIsTopStripCollapsed] = useState(false);
   // Avatar bubble for the custody strip: photo when set, initial otherwise.
@@ -524,6 +589,32 @@ export function DayPlanPanel({
     );
   // Custody strip of one rendered day: a cell per ward in the caregiver's
   // colour; adjacent days of the same block merge into one visual tile.
+  // Two-line caregiver label: role on top, the name below (ellipsis if long).
+  const custodyCaregiver = (name: string) => (
+    <span className={styles.custodyCaregiver}>
+      <span className={styles.custodyRole}>
+        {isPolish ? 'Opiekun' : 'Caregiver'}
+      </span>
+      <span className={styles.custodyLabelText}>{name}</span>
+    </span>
+  );
+  // Ward avatar + name, followed by a separator.
+  const custodyWard = (ward: { id?: string; name?: string }) => (
+    <>
+      {custodyAvatar(
+        getAvatar('other', wardAvatarSubject(ward.id ?? '')),
+        ward.name ?? '',
+      )}
+      <span
+        className={classNames(styles.custodyLabelText, styles.custodyWardName)}
+      >
+        {ward.name}
+      </span>
+      <span className={styles.custodySeparator} aria-hidden>
+        |
+      </span>
+    </>
+  );
   const renderDayCustody = (
     date: string,
     options?: {
@@ -664,21 +755,8 @@ export function DayPlanPanel({
                   className={styles.custodyLabel}
                   style={{ color: getTextColor(previousColor) }}
                 >
-                  {ward ? (
-                    <>
-                      {custodyAvatar(
-                        getAvatar('other', wardAvatarSubject(ward.id ?? '')),
-                        ward.name ?? '',
-                      )}
-                      <span className={styles.custodyLabelText}>
-                        {ward.name}
-                      </span>
-                    </>
-                  ) : (
-                    <span className={styles.custodyLabelText}>
-                      {previousName}
-                    </span>
-                  )}
+                  {ward && custodyWard(ward)}
+                  {custodyCaregiver(previousName)}
                 </span>
                 <span
                   className={classNames(
@@ -686,9 +764,7 @@ export function DayPlanPanel({
                     styles.custodyLabelNext,
                   )}
                 >
-                  <span className={styles.custodyLabelText}>
-                    {caregiverName}
-                  </span>
+                  {custodyCaregiver(caregiverName)}
                 </span>
               </>
             )}
@@ -696,31 +772,8 @@ export function DayPlanPanel({
               !options?.ghost &&
               !(options?.splitLabels && splitHandover) && (
                 <span className={styles.custodyLabel}>
-                  {ward && (
-                    <>
-                      {custodyAvatar(
-                        getAvatar('other', wardAvatarSubject(ward.id ?? '')),
-                        ward.name ?? '',
-                      )}
-                      <span
-                        className={classNames(
-                          styles.custodyLabelText,
-                          styles.custodyWardName,
-                        )}
-                      >
-                        {ward.name}
-                      </span>
-                      <span className={styles.custodySeparator} aria-hidden>
-                        |
-                      </span>
-                    </>
-                  )}
-                  <span className={styles.custodyRole}>
-                    {isPolish ? 'Opiekun' : 'Caregiver'}
-                  </span>
-                  <span className={styles.custodyLabelText}>
-                    {caregiverName}
-                  </span>
+                  {ward && custodyWard(ward)}
+                  {custodyCaregiver(caregiverName)}
                 </span>
               )}
             {isEnd &&
@@ -951,6 +1004,26 @@ export function DayPlanPanel({
     };
   }, [currentDate, groupedEvents, isEventFormVisible, isWide, range, isMobile]);
 
+  // Day view: the all-day block sticks right below the sticky custody strip,
+  // whose height depends on the number of wards shown.
+  useLayoutEffect(() => {
+    const body = planBodyRef.current;
+    if (!body) return;
+    const update = () => {
+      const strip = Array.from(body.children).find((child) =>
+        child.classList.contains(styles.dayCustody),
+      ) as HTMLElement | undefined;
+      const height = strip ? strip.getBoundingClientRect().height / cssZoom(strip) : 0;
+      if (height > 0) body.style.setProperty('--all-day-sticky-top', `${height}px`);
+      else body.style.removeProperty('--all-day-sticky-top');
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(body);
+    Array.from(body.children).forEach((child) => observer.observe(child));
+    return () => observer.disconnect();
+  }, [currentDate, groupedEvents, isEventFormVisible, range, isWide]);
+
   const navigate = (direction: -1 | 1) => {
     const amount = direction * (range === 'month' ? 1 : isWeekLike ? 7 : 1);
     const unit = range === 'month' ? 'month' : 'day';
@@ -978,11 +1051,16 @@ export function DayPlanPanel({
     initialType?: CalendarEventType,
     forDate?: string,
   ) => {
-    const eventDates = event
+    const groupDates = event
       ? events
           .filter((item) => item.groupId === event.groupId)
           .map((item) => item.date)
           .sort()
+      : [];
+    const eventDates = event
+      ? groupDates.length > 0
+        ? groupDates
+        : [event.date]
       : forDate
         ? [forDate]
         : selectedDates.size > 0
@@ -1122,6 +1200,57 @@ export function DayPlanPanel({
       {isPolish ? 'Dodaj' : 'Add'}
     </button>
   );
+  // While the bar slides closed it keeps showing the last selection.
+  const orderedSelection = [...selectedDates].sort();
+  if (orderedSelection.length > 0) lastSelectionRef.current = orderedSelection;
+  const shownSelection =
+    orderedSelection.length > 0 ? orderedSelection : lastSelectionRef.current;
+  const selectionRangeLabel =
+    shownSelection.length === 0
+      ? ''
+      : `${dayjs(shownSelection[0]).locale(language).format('D MMM')}${
+          shownSelection.length > 1
+            ? ` – ${dayjs(shownSelection[shownSelection.length - 1])
+                .locale(language)
+                .format('D MMM')}`
+            : ''
+        }`;
+  const isSelectionBarOpen = selectionBar && selectedDates.size > 0;
+  const selectionBarElement = selectionBar ? (
+    <div
+      className={classNames(styles.selectionBar, {
+        [styles.selectionBarOpen]: isSelectionBarOpen,
+      })}
+      aria-hidden={!isSelectionBarOpen}
+    >
+      <div className={styles.selectionBarInner}>
+        <span className={styles.selectionBarInfo} role='status'>
+          <CalendarDays size={14} aria-hidden />
+          {isPolish ? 'Zaznaczono' : 'Selected'}{' '}
+          <strong>{selectedDaysLabel(shownSelection.length)}</strong>
+          <span className={styles.selectionBarRange}>{selectionRangeLabel}</span>
+          <button
+            type='button'
+            tabIndex={isSelectionBarOpen ? 0 : -1}
+            onClick={() => onDatesChange([])}
+            aria-label={isPolish ? 'Wyczyść zaznaczenie' : 'Clear selection'}
+            title={isPolish ? 'Wyczyść zaznaczenie' : 'Clear selection'}
+          >
+            ×
+          </button>
+        </span>
+        <button
+          type='button'
+          tabIndex={isSelectionBarOpen ? 0 : -1}
+          className={styles.selectionBarAdd}
+          onClick={() => openEventForm()}
+        >
+          <Plus size={17} aria-hidden />
+          {isPolish ? 'Dodaj' : 'Add'}
+        </button>
+      </div>
+    </div>
+  ) : null;
   const rangeLabel =
     range === 'day'
       ? formatDate(currentDate, language)
@@ -1200,6 +1329,12 @@ export function DayPlanPanel({
           {event.name || typeLabels[event.type]?.[isPolish ? 'pl' : 'en']}
         </h3>
         {event.description && <p>{event.description}</p>}
+        {expenseTotals.get(event.groupId) && (
+          <span className={styles.eventExpensesBadge}>
+            <Wallet size={12} aria-hidden />
+            {expenseTotals.get(event.groupId)}
+          </span>
+        )}
       </div>
     </button>
   );
@@ -1260,6 +1395,12 @@ export function DayPlanPanel({
         <div className={styles.timelineEventBody}>
           <h3>{title}</h3>
           {event.description && <p>{event.description}</p>}
+          {expenseTotals.get(event.groupId) && (
+            <span className={styles.eventExpensesBadge}>
+              <Wallet size={12} aria-hidden />
+              {expenseTotals.get(event.groupId)}
+            </span>
+          )}
         </div>
       </button>
     );
@@ -1527,6 +1668,17 @@ export function DayPlanPanel({
       groupedEvents.map((group) => [group.date, group.events]),
     );
     const weekEvents = days.flatMap((date) => eventsByDate.get(date) ?? []);
+    // Events continuing over several days (one bar across the week) do not
+    // make a day wide; only its own single-day events do.
+    const datesPerGroup = new Map<string, Set<string>>();
+    weekEvents.forEach((event) => {
+      const key = event.groupId ?? event.id;
+      datesPerGroup.set(key, (datesPerGroup.get(key) ?? new Set()).add(event.date));
+    });
+    const hasOwnEvents = (dayEvents: CalendarEvent[]) =>
+      dayEvents.some(
+        (event) => (datesPerGroup.get(event.groupId ?? event.id)?.size ?? 1) < 2,
+      );
     // Multi-day all-day events keep one lane for their whole duration, so
     // they render as a continuous bar across the week (like custody).
     const groupKey = (event: CalendarEvent) => event.groupId ?? event.id;
@@ -1645,7 +1797,7 @@ export function DayPlanPanel({
             <section
               key={date}
               className={classNames(styles.weekDay, {
-                [styles.hasEvents]: Boolean(dayEvents.length),
+                [styles.hasEvents]: hasOwnEvents(dayEvents),
                 [styles.isToday]: date === today,
               })}
             >
@@ -1697,7 +1849,7 @@ export function DayPlanPanel({
           }));
         })()
       : groupedEvents;
-    if (groupedEvents.length === 0 && range === 'day') {
+    if (groupedEvents.length === 0 && dayTimeline) {
       return renderWideTimeline([], [], true, currentDate);
     }
     if (
@@ -1772,21 +1924,44 @@ export function DayPlanPanel({
                   {dayjs(week.start).format('D MMM')} –{' '}
                   {dayjs(week.end).format('D MMM')}
                 </strong>
-                <span className={styles.weekCareDots}>
-                  {Array.from({ length: 7 }, (_, index) => {
-                    const date = dayjs(week.start)
-                      .add(index, 'day')
-                      .format('YYYY-MM-DD');
-                    const subject = custody.ownerByDate.get(date);
-                    return (
-                      <span
-                        key={date}
-                        style={{ background: custody.colorOf(subject) }}
-                        title={`${dayjs(date).format('D.MM')} · ${custody.nameOf(subject)}`}
-                      />
-                    );
-                  })}
-                </span>
+                {(() => {
+                  // One custody row per ward (each may follow its own plan).
+                  const careRows: Array<{ id: string | null; name: string }> =
+                    wards.length
+                      ? wards
+                          .filter(
+                            (ward) =>
+                              ward.id &&
+                              (!visibleWardIds ||
+                                visibleWardIds.includes(ward.id)),
+                          )
+                          .map((ward) => ({
+                            id: ward.id as string,
+                            name: ward.name,
+                          }))
+                      : [{ id: null, name: '' }];
+                  return careRows.map((row) => (
+                    <span
+                      key={row.id ?? 'shared'}
+                      className={styles.weekCareDots}
+                      title={row.name || undefined}
+                    >
+                      {Array.from({ length: 7 }, (_, index) => {
+                        const date = dayjs(week.start)
+                          .add(index, 'day')
+                          .format('YYYY-MM-DD');
+                        const subject = custody.ownerOf(date, row.id);
+                        return (
+                          <span
+                            key={date}
+                            style={{ background: custody.colorOf(subject) }}
+                            title={`${row.name ? `${row.name} · ` : ''}${dayjs(date).format('D.MM')} · ${custody.nameOf(subject)}`}
+                          />
+                        );
+                      })}
+                    </span>
+                  ));
+                })()}
               </header>
               <div>
                 {week.groups.length > 0 ? (
@@ -1856,14 +2031,14 @@ export function DayPlanPanel({
         )}
         {showWeekCustody &&
           renderDayCustody(group.date, { label: true, splitLabels: true })}
-        {isWide && range === 'day' ? (
+        {isWide && dayTimeline ? (
           renderWideTimeline(group.events, group.events, true, group.date)
         ) : (
           <div className={styles.timeline}>
             {group.events.map((event) => renderEventPreview(event))}
           </div>
         )}
-        {dayAddActions && !(isWide && range === 'day') && (
+        {dayAddActions && !(isWide && dayTimeline) && (
           <button
             type='button'
             className={styles.dayAddAction}
@@ -1938,6 +2113,7 @@ export function DayPlanPanel({
                   )}
                 </div>
               )}
+              {selectionBarElement}
               <div className={styles.headerMain}>
                 <div className={styles.headerTopRow}>
                   {headerTabs ? (
@@ -1974,7 +2150,14 @@ export function DayPlanPanel({
                           type='button'
                           role='tab'
                           aria-selected={range === item}
-                          className={range === item ? styles.active : undefined}
+                          className={
+                            [
+                              range === item ? styles.active : '',
+                              item === 'month' ? styles.monthRangeTab : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
                           title={
                             item === 'next7'
                               ? isPolish
@@ -2162,6 +2345,21 @@ export function DayPlanPanel({
                     <dd>{expenseTotals.get(detailEvent.groupId)}</dd>
                   </div>
                 )}
+                {detailExpense && expenseStatus(detailExpense, today) && (
+                  <div>
+                    <dt>
+                      <Tag size={15} aria-hidden />
+                      {isPolish ? 'Status' : 'Status'}
+                    </dt>
+                    <dd>
+                      {
+                        expenseStatusLabels[expenseStatus(detailExpense, today)!][
+                          isPolish ? 'pl' : 'en'
+                        ]
+                      }
+                    </dd>
+                  </div>
+                )}
                 {detailEvent.description && (
                   <div>
                     <dt>
@@ -2180,7 +2378,8 @@ export function DayPlanPanel({
                   className={styles.eventModalEdit}
                   onClick={() => {
                     setDetailEvent(undefined);
-                    openEventForm(detailEvent);
+                    if (detailExpense) setEditedExpense(detailExpense);
+                    else openEventForm(detailEvent);
                   }}
                 >
                   <PencilLine size={15} aria-hidden />
@@ -2191,6 +2390,9 @@ export function DayPlanPanel({
           </div>,
           document.body,
         )}
+      {editedExpense && (
+        <ExpenseDialog expense={editedExpense} onClose={() => setEditedExpense(undefined)} />
+      )}
     </section>
   );
 }

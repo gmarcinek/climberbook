@@ -244,7 +244,7 @@
 
 .task {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  grid-template-columns: 36px minmax(0, 1fr) 36px 36px;
   align-items: start;
   gap: 10px;
   border: 1px solid #dde5e9;

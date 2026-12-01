@@ -5,6 +5,7 @@ import { useAppContext } from '@app/AppContext';
 import Link from 'next/link';
 import { PlatformAccountMenu } from '@/components/platform/PlatformAccountMenu';
 import { siteNavigationI18n } from '../siteNavigation.i18n';
+import { ApprovalsBell } from './ApprovalsBell';
 import { Logo } from './Logo';
 import { ThemeMenu } from './ThemeMenu';
 import { Menu, Settings } from 'lucide-react';
@@ -43,11 +44,11 @@ export const NavigationBar = (props: NavbarProps) => {
               </Link>
 
               <Link href='/alternating-care/plan'>
-                <span>{i18n.care}</span>
+                <span>{i18n.planning}</span>
               </Link>
 
               <Link href='/alternating-care/day-plan'>
-                <span>{i18n.planning}</span>
+                <span>{i18n.overview}</span>
               </Link>
 
               <Link href='/alternating-care/tasks'>
@@ -55,7 +56,11 @@ export const NavigationBar = (props: NavbarProps) => {
               </Link>
 
               <Link href='/alternating-care/timeline'>
-                <span>{i18n.timeline}</span>
+                <span>{i18n.history}</span>
+              </Link>
+
+              <Link href='/alternating-care/analytics'>
+                <span>{i18n.analytics}</span>
               </Link>
 
               <Link href='/alternating-care/people'>
@@ -64,6 +69,7 @@ export const NavigationBar = (props: NavbarProps) => {
             </ul>
           </div>
           <div className='flex items-center gap-2'>
+            <ApprovalsBell />
             <Link
               href='/alternating-care/settings'
               className='hidden h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 lg:flex'

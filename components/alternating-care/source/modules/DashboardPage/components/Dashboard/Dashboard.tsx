@@ -17,15 +17,15 @@ import {
   ChevronLeft,
   ChevronRight,
   CalendarDays,
-  PencilLine,
   Plus,
   Shrink,
 } from 'lucide-react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Fragment,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -62,11 +62,13 @@ import {
 import { useCareEditMode } from './useCareEditMode';
 import { useSelection } from './useSelection';
 import { SchoolDaySummary } from '../SchoolDaySummary/SchoolDaySummary';
+import { WardCalendarWidgets } from './WardCalendarWidgets';
 
 import { ScrollPane } from '@/components/climberbook/common/ScrollPane';
 import { useBreakpoints } from '@utils/useBreakpoints';
 import { useCareWards } from '@utils/useCareWards';
 import { usePersistentState } from '@utils/usePersistentState';
+import { todoToEvent } from '@utils/todoToEvent';
 import { otherParentSubjectId, useOtherParent } from '@utils/useOtherParent';
 import styles from './Dashboard.module.scss';
 
@@ -124,6 +126,8 @@ export const Dashboard = (props: DashboardProps) => {
   const [isMobileLayout, setIsMobileLayout] = useState(false);
 
   const { groupId, startDate, endDate, searchParams } = useAppSearchParams();
+  const router = useRouter();
+  const [todayRequest, setTodayRequest] = useState(0);
   const {
     selection,
     handlers,
@@ -156,6 +160,16 @@ export const Dashboard = (props: DashboardProps) => {
     false,
   );
   const layoutPlanWidth = isPlanMinimized ? MICRO_FORM_WIDTH : planWidth;
+  // ?ward=<id> (from the mobile ward calendar widgets) selects that ward's
+  // calendar once, like the ward shortcut in the calendar picker.
+  const focusWardId = searchParams.get('ward');
+  const careWards = useMemo(
+    () =>
+      wards
+        .filter((ward): ward is typeof ward & { id: string } => Boolean(ward.id))
+        .map((ward) => ({ id: ward.id, name: ward.name })),
+    [wards],
+  );
   const [noteRequest, setNoteRequest] = useState(0);
   const [noteEditRequest, setNoteEditRequest] = useState<{
     event: CalendarEvent;
@@ -237,6 +251,7 @@ export const Dashboard = (props: DashboardProps) => {
       const params = new URLSearchParams(searchParams.toString());
       params.delete('returnUrl');
       params.delete('plan');
+      params.delete('ward');
       if (view === 'add') {
         const returnParams = new URLSearchParams(params);
         params.set(
@@ -251,6 +266,17 @@ export const Dashboard = (props: DashboardProps) => {
     },
     [mobileView, searchParams]
   );
+
+  useEffect(() => {
+    if (!focusWardId || !wards.some((ward) => ward.id === focusWardId)) return;
+    setHiddenCalendars((current) => [
+      ...current.filter((id) => !id.startsWith('ward:')),
+      ...wards
+        .filter((ward) => ward.id && ward.id !== focusWardId)
+        .map((ward) => `ward:${ward.id}`),
+    ]);
+    router.replace(mobileHref(mobileView), { scroll: false });
+  }, [focusWardId, mobileHref, mobileView, router, setHiddenCalendars, wards]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)');
@@ -508,6 +534,7 @@ export const Dashboard = (props: DashboardProps) => {
   const [dayDetails, setDayDetails] = useState<{
     date: string;
     top: number;
+    bottom: number;
     left: number;
     careSubjects: string[];
     events: CalendarEvent[];
@@ -549,6 +576,7 @@ export const Dashboard = (props: DashboardProps) => {
         setDayDetails({
           date,
           top: rect.top / zoom - 8,
+          bottom: rect.bottom / zoom + 8,
           left: Math.max(
             8,
             Math.min(rect.left / zoom, window.innerWidth / zoom - 288),
@@ -577,6 +605,30 @@ export const Dashboard = (props: DashboardProps) => {
     },
     [],
   );
+  // The tooltip opens above the day; near the top of the screen it flips below
+  // it, and it is always clamped to the viewport.
+  const dayDetailsRef = useRef<HTMLDivElement | null>(null);
+  const [dayDetailsTop, setDayDetailsTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = dayDetailsRef.current;
+    if (!dayDetails || !element) {
+      setDayDetailsTop(null);
+      return;
+    }
+    const zoom = cssZoom(element);
+    const height = element.getBoundingClientRect().height / zoom;
+    const viewportHeight = window.innerHeight / zoom;
+    const margin = 8;
+    const above = dayDetails.top - height;
+    const top =
+      above >= margin
+        ? above
+        : Math.max(
+            margin,
+            Math.min(dayDetails.bottom, viewportHeight - height - margin),
+          );
+    setDayDetailsTop(top);
+  }, [dayDetails]);
   // Mirrors the calendar: the first care entry of a day decides who has it,
   // and days without care belong to the other parent.
   const careStats = useMemo(() => {
@@ -670,6 +722,7 @@ export const Dashboard = (props: DashboardProps) => {
       weekListView
       hideMonthRange
       hideSelectionInfo
+      selectionBar
       dayAddActions
       visibleWardIds={visibleWardIds}
       modalEventEditor
@@ -698,58 +751,6 @@ export const Dashboard = (props: DashboardProps) => {
             overflowY: 'auto',
           }}
         >
-        {isMobileLayout && (
-          <nav
-            className={classNames(styles.mobileTabs, {
-              [styles.withPlanToggle]: mobileView === 'calendar',
-            })}
-            aria-label='Widok mobilny'
-          >
-            <Link
-              href={mobileHref('care')}
-              className={mobileView === 'care' ? styles.activeTab : undefined}
-              aria-current={mobileView === 'care' ? 'page' : undefined}
-            >
-              {language === 'en' ? 'Care' : 'Opieka'}
-            </Link>
-            <Link
-              href={mobileHref('calendar')}
-              className={
-                mobileView === 'calendar' ? styles.activeTab : undefined
-              }
-              aria-current={mobileView === 'calendar' ? 'page' : undefined}
-            >
-              {language === 'en' ? 'Calendar' : 'Kalendarz'}
-            </Link>
-            <Link
-              href={mobileHref('add')}
-              className={mobileView === 'add' ? styles.activeTab : undefined}
-              aria-current={mobileView === 'add' ? 'page' : undefined}
-            >
-              Event
-            </Link>
-            <Link href='/alternating-care/plan'>
-              {language === 'en' ? 'Care' : 'Opieka'}
-            </Link>
-            <Link href='/alternating-care/settings'>
-              {language === 'en' ? 'Settings' : 'Ustawienia'}
-            </Link>
-            {mobileView === 'calendar' && (
-              <button
-                type='button'
-                onClick={isCareEditActive ? careEdit.cancel : careEdit.start}
-                className={classNames(styles.planToggle, {
-                  [styles.planToggleActive]: isCareEditActive,
-                })}
-                aria-pressed={isCareEditActive}
-                aria-label={language === 'en' ? 'Edit care' : 'Edytuj opiekę'}
-                title={language === 'en' ? 'Edit care' : 'Edytuj opiekę'}
-              >
-                <PencilLine size={20} aria-hidden />
-              </button>
-            )}
-          </nav>
-        )}
         {isMobileLayout &&
           isCareEditActive &&
           createPortal(
@@ -794,60 +795,27 @@ export const Dashboard = (props: DashboardProps) => {
 
         {(!isMobileLayout || mobileView === 'calendar') && (
           <div className={styles.mobileCalendarView}>
-            <div className={styles.desktopOnly}>
+            <div
+              className={isMobileLayout ? styles.mobileCalendarBar : undefined}
+              data-sticky-header={isMobileLayout || undefined}
+            >
               <CalendarSettingsSection
                 calendars={calendarOptions}
                 wards={wardCalendarOptions}
                 hiddenCalendars={hiddenCalendars}
                 onHiddenCalendarsChange={setHiddenCalendars}
+                showRangeNavigation={!isMobileLayout}
               />
-            </div>
-            {selection.size > 0 && !isCareEditActive && (
-              <div className={styles.calendarActionBar}>
-                <span className={styles.calendarSelectionInfo} role="status">
-                  <CalendarDays size={14} aria-hidden />
-                  {language === 'en' ? 'Selected' : 'Zaznaczono'}{' '}
-                  <strong>
-                    {selection.size}{' '}
-                    {language === 'en'
-                      ? selection.size === 1
-                        ? 'day'
-                        : 'days'
-                      : selection.size === 1
-                        ? 'dzień'
-                        : 'dni'}
-                  </strong>
-                  <span className={styles.calendarSelectionRange}>
-                    {selectedDateRange}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelection(new Set())}
-                    aria-label={
-                      language === 'en'
-                        ? 'Clear selection'
-                        : 'Wyczyść zaznaczenie'
-                    }
-                    title={
-                      language === 'en'
-                        ? 'Clear selection'
-                        : 'Wyczyść zaznaczenie'
-                    }
-                  >
-                    ×
-                  </button>
-                </span>
+              {isMobileLayout && (
                 <button
-                  type="button"
-                  className={styles.calendarAddButton}
-                  onClick={() => setEventRequest((value) => value + 1)}
+                  type='button'
+                  className={styles.todayButton}
+                  onClick={() => setTodayRequest((value) => value + 1)}
                 >
-                  <Plus size={17} aria-hidden />
-                  {language === 'en' ? 'Add' : 'Dodaj'}
+                  {language === 'en' ? 'Today' : 'Dzisiaj'}
                 </button>
-              </div>
-            )}
-
+              )}
+            </div>
             <div
               {...(isCareEditActive ? {} : bind())}
               onMouseOver={handleCalendarHover}
@@ -865,6 +833,7 @@ export const Dashboard = (props: DashboardProps) => {
                 selection={isCareEditActive ? emptySelection : selection}
                 onMonthVisible={loadMonth}
                 onRangeSettled={onCalendarRangeSettled}
+                todayRequest={todayRequest}
               />
             </div>
           </div>
@@ -872,7 +841,25 @@ export const Dashboard = (props: DashboardProps) => {
 
         {isMobileLayout && mobileView === 'care' && (
           <div className={styles.mobileCareView}>
-            <CareSummary upcomingCount={11} endDate={endDate} />
+            <header className={styles.mobileCareHeader}>
+              <h1>{language === 'en' ? 'Alternating care' : 'Opieka naprzemienna'}</h1>
+              <p>{language === 'en' ? 'Overview of today' : 'Przegląd na dziś'}</p>
+            </header>
+            <CareSummary endDate={endDate} section='overview' wards={careWards} />
+            <SchoolDaySummary wards={wards} />
+            <WardCalendarWidgets
+              wards={wards
+                .filter((ward): ward is typeof ward & { id: string } => Boolean(ward.id))
+                .map((ward) => ({
+                  wardId: ward.id,
+                  name: ward.name,
+                  avatar: getAvatar('other', wardAvatarSubject(ward.id)),
+                  href: `${mobileHref('calendar')}${
+                    mobileHref('calendar').includes('?') ? '&' : '?'
+                  }ward=${encodeURIComponent(ward.id)}`,
+                }))}
+            />
+            <CareSummary upcomingCount={11} endDate={endDate} section='upcoming' />
           </div>
         )}
         {mobileView === 'add' && (
@@ -892,10 +879,12 @@ export const Dashboard = (props: DashboardProps) => {
           typeof document !== 'undefined' &&
           createPortal(
             <div
+              ref={dayDetailsRef}
               className={styles.dayDetails}
               style={{
-                top: dayDetails.top,
+                top: dayDetailsTop ?? dayDetails.top,
                 left: dayDetails.left,
+                visibility: dayDetailsTop === null ? 'hidden' : undefined,
               }}
               role='tooltip'
             >
@@ -974,6 +963,54 @@ export const Dashboard = (props: DashboardProps) => {
             document.body,
           )}
         </ScrollPane>
+
+        {(!isMobileLayout || mobileView === 'calendar') &&
+          selection.size > 0 &&
+          !isCareEditActive && (
+          <div className={styles.calendarActionBar}>
+            <span className={styles.calendarSelectionInfo} role="status">
+              <CalendarDays size={14} aria-hidden />
+              {language === 'en' ? 'Selected' : 'Zaznaczono'}{' '}
+              <strong>
+                {selection.size}{' '}
+                {language === 'en'
+                  ? selection.size === 1
+                    ? 'day'
+                    : 'days'
+                  : selection.size === 1
+                    ? 'dzień'
+                    : 'dni'}
+              </strong>
+              <span className={styles.calendarSelectionRange}>
+                {selectedDateRange}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelection(new Set())}
+                aria-label={
+                  language === 'en'
+                    ? 'Clear selection'
+                    : 'Wyczyść zaznaczenie'
+                }
+                title={
+                  language === 'en'
+                    ? 'Clear selection'
+                    : 'Wyczyść zaznaczenie'
+                }
+              >
+                ×
+              </button>
+            </span>
+            <button
+              type="button"
+              className={styles.calendarAddButton}
+              onClick={() => setEventRequest((value) => value + 1)}
+            >
+              <Plus size={17} aria-hidden />
+              {language === 'en' ? 'Add' : 'Dodaj'}
+            </button>
+          </div>
+        )}
 
         {is1280 && !isMobileLayout && (
           <div className={styles.careStatsBar}>
@@ -1194,6 +1231,9 @@ export const Dashboard = (props: DashboardProps) => {
               onAdd={() => setNoteRequest((value) => value + 1)}
               onEdit={(event) =>
                 setNoteEditRequest({ event, key: Date.now() })
+              }
+              onConvert={(event) =>
+                setNoteEditRequest({ event: todoToEvent(event), key: Date.now() })
               }
             />
           </ScrollPane>

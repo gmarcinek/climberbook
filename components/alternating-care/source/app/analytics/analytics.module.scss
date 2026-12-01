@@ -1,0 +1,125 @@
+// Same container as the settings, people and approvals pages.
+.page {
+  display: grid;
+  width: min(1440px, 100%);
+  gap: 18px;
+  margin: 0 auto;
+  padding: 20px clamp(8px, 2vw, 32px) 56px;
+
+  > header {
+    margin-bottom: 4px;
+  }
+}
+
+.tabs {
+  display: inline-flex;
+  justify-self: start;
+  gap: 4px;
+  border: 1px solid #e2e7ea;
+  border-radius: 12px;
+  padding: 4px;
+  background: #fff;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border-radius: 9px;
+    padding: 8px 16px;
+    color: #52616c;
+    font-size: 0.86rem;
+    font-weight: 700;
+
+    &[aria-selected='true'] {
+      background: #2d5465;
+      color: #fff;
+    }
+  }
+}
+
+// Share of days per caregiver: one stacked bar per scope (family, each ward).
+.shares {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 16px;
+    border-radius: 10px;
+    padding: 10px 8px;
+
+    & + li {
+      border-top: 1px solid #eef1f4;
+    }
+
+    &[data-total] {
+      background: #f5f7f8;
+    }
+
+    > strong {
+      grid-row: span 2;
+      color: #263d45;
+      font-size: 0.9rem;
+    }
+  }
+}
+
+.shareBar {
+  display: flex;
+  height: 14px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #eef1f4;
+
+  span {
+    height: 100%;
+  }
+}
+
+.shareLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: #3c4a52;
+  font-size: 0.78rem;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+
+  small {
+    color: #7b8790;
+  }
+}
+
+@media (max-width: 767px) {
+  .tabs {
+    justify-self: stretch;
+
+    button {
+      flex: 1;
+      justify-content: center;
+    }
+  }
+
+  .shares li {
+    grid-template-columns: minmax(0, 1fr);
+
+    > strong {
+      grid-row: auto;
+    }
+  }
+}

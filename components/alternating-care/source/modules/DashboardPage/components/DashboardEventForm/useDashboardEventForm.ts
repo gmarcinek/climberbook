@@ -121,6 +121,12 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
   const [isAllDay, setIsAllDay] = useState(
     initialEvent?.startTime === undefined && initialStartTime === undefined,
   );
+  // Point events have only a start time (e.g. an expense), no end.
+  const [isPoint, setIsPoint] = useState(
+    initialEvent !== undefined &&
+      initialEvent.startTime !== undefined &&
+      initialEvent.endTime === undefined,
+  );
   const [startTime, setStartTime] = useState(
     minutesToTime(initialEvent?.startTime ?? initialStartTime) || '09:00'
   );
@@ -168,9 +174,9 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
       id: '',
       issuer: '',
       startTime: isAllDay ? undefined : timeToMinutes(startTime),
-      endTime: isAllDay ? undefined : timeToMinutes(endTime),
+      endTime: isAllDay || isPoint ? undefined : timeToMinutes(endTime),
       duration:
-        isAllDay || !startTime || !endTime
+        isAllDay || isPoint || !startTime || !endTime
           ? undefined
           : rangeDurationMinutes(
               selection,
@@ -186,6 +192,7 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
     endTime,
     exampleDate.date,
     isAllDay,
+    isPoint,
     name,
     startTime,
     selection,
@@ -211,6 +218,7 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
       setBackgroundColor('#E57373');
       setTextColor('#ffffff');
       setIsAllDay(true);
+      setIsPoint(false);
       setStartTime('09:00');
       setEndTime('10:00');
       toast(i18n.eventAddedSuccessfully, {
@@ -239,8 +247,13 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
         !effectiveStartDate ||
         effectiveStartDate === effectiveEndDate ||
         isScatteredSelection(orderedDates);
+      if (!isAllDay && isPoint && !startTime) {
+        toast('Podaj godzinę wydarzenia.', { type: 'info' });
+        return;
+      }
       if (
         !isAllDay &&
+        !isPoint &&
         (!startTime ||
           !endTime ||
           (isSingleDayRange && endTime <= startTime))
@@ -280,9 +293,9 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
           completed: initialEvent?.completed ?? false,
         },
         startTime: isAllDay ? undefined : timeToMinutes(startTime),
-        endTime: isAllDay ? undefined : timeToMinutes(endTime),
+        endTime: isAllDay || isPoint ? undefined : timeToMinutes(endTime),
         duration:
-          isAllDay
+          isAllDay || isPoint
             ? undefined
             : rangeDurationMinutes(
                 selection,
@@ -315,6 +328,7 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
       rangeStartDate,
       rangeEndDate,
       isAllDay,
+      isPoint,
       startTime,
       endTime,
       beforeSubmit,
@@ -332,6 +346,7 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
     setName('');
     setDescription('');
     setIsAllDay(true);
+    setIsPoint(false);
     setStartTime('09:00');
     setEndTime('10:00');
   }, [setSelection]);
@@ -364,6 +379,8 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
     setTextColor,
     isAllDay,
     setIsAllDay,
+    isPoint,
+    setIsPoint,
     startTime,
     setStartTime,
     endTime,

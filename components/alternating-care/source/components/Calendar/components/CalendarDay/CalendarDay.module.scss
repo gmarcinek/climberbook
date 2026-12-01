@@ -17,14 +17,17 @@
     pointer-events: none;
   }
 
+  // The circle grows with the day tile (20px on standard tiles, up to 36px
+  // on large ones); the icon inside scales with it.
   .eventCircle {
+    --event-circle-size: clamp(20px, 30cqi, 36px);
     display: block;
-    width: 20px;
-    height: 20px;
-    min-width: 20px;
-    min-height: 20px;
-    max-width: 20px;
-    max-height: 20px;
+    width: var(--event-circle-size);
+    height: var(--event-circle-size);
+    min-width: var(--event-circle-size);
+    min-height: var(--event-circle-size);
+    max-width: var(--event-circle-size);
+    max-height: var(--event-circle-size);
     aspect-ratio: 1;
     overflow: hidden;
     border-radius: 999px;
@@ -38,8 +41,8 @@
   }
 
   .eventIcon {
-    width: 12px;
-    height: 12px;
+    width: calc(var(--event-circle-size) * 0.6);
+    height: calc(var(--event-circle-size) * 0.6);
   }
 
   .checkbox {
@@ -173,12 +176,7 @@
 // Small day tiles: shrink the event circle radius by 10% (20px -> 18px).
 @container (max-width: 49.98px) {
   .calendarDay .eventCircle {
-    width: 18px;
-    height: 18px;
-    min-width: 18px;
-    min-height: 18px;
-    max-width: 18px;
-    max-height: 18px;
+    --event-circle-size: 18px;
   }
 
   .calendarDay .checkbox {

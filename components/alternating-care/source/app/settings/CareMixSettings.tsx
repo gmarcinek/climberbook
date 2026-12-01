@@ -9,9 +9,7 @@ import { colorBlueGreen700 } from '@utils/color';
 import { useCaregiverColors, useCaregivers } from '@utils/useCaregiverColors';
 import {
   CARE_MIX_MODES,
-  CARE_STRIPE_DIRECTIONS,
   CareMixMode,
-  CareStripeDirection,
   useCareMixMode,
 } from '@utils/useCareMixMode';
 import { Blend } from 'lucide-react';
@@ -23,7 +21,7 @@ interface CareMixSettingsProps {
 }
 
 export function CareMixSettings({ isEnglish }: CareMixSettingsProps) {
-  const { mix, setMode, setDirection } = useCareMixMode();
+  const { mix, setMode } = useCareMixMode();
   const caregivers = useCaregivers();
   const caregiverColors = useCaregiverColors();
 
@@ -68,14 +66,6 @@ export function CareMixSettings({ isEnglish }: CareMixSettingsProps) {
         ? 'A smooth transition from one caregiver to the next.'
         : 'Płynne przejście od koloru jednego opiekuna do drugiego.',
     },
-  };
-
-  const directionLabels: Record<CareStripeDirection, string> = {
-    right: isEnglish ? 'Right-leaning' : 'Prawoskrętne',
-    left: isEnglish ? 'Left-leaning' : 'Lewoskrętne',
-    horizontal: isEnglish ? 'Horizontal' : 'Poziome',
-    vertical: isEnglish ? 'Vertical' : 'Pionowe',
-    bottom: isEnglish ? 'Bottom only' : 'Tylko dolne',
   };
 
   return (
@@ -139,40 +129,6 @@ export function CareMixSettings({ isEnglish }: CareMixSettingsProps) {
           );
         })}
       </div>
-
-      {mix.mode === 'stripes' && (
-        <div
-          className={styles.mixDirections}
-          role='radiogroup'
-          aria-label={isEnglish ? 'Stripe direction' : 'Kierunek pasków'}
-        >
-          {CARE_STRIPE_DIRECTIONS.map((direction) => {
-            const selected = mix.direction === direction;
-            return (
-              <button
-                key={direction}
-                type='button'
-                role='radio'
-                aria-checked={selected}
-                className={`${styles.mixDirection} ${selected ? styles.mixDirectionSelected : ''}`}
-                onClick={() => setDirection(direction)}
-              >
-                <span
-                  className={styles.mixPreviewDay}
-                  style={{
-                    background: mixedCareBackground(sampleColors.slice(0, 2), {
-                      mode: 'stripes',
-                      direction,
-                    }),
-                  }}
-                  aria-hidden
-                />
-                <small>{directionLabels[direction]}</small>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </section>
   );
 }

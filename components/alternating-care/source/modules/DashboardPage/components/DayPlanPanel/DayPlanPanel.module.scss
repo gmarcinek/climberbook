@@ -12,8 +12,95 @@
 .topbar {
   display: grid;
   gap: 8px;
-  padding: 12px 20px;
+  padding: 12px 16px 10px;
   border-bottom: 1px solid #e8edf1;
+}
+
+// Selected days + add, sliding down on top of the topbar. Collapsed it takes
+// no space (the negative margin cancels the topbar's row gap).
+.selectionBar {
+  max-height: 0;
+  overflow: hidden;
+  margin-bottom: -8px;
+  opacity: 0;
+  transition:
+    max-height 220ms ease,
+    margin-bottom 220ms ease,
+    opacity 180ms ease;
+}
+
+.selectionBarOpen {
+  max-height: 64px;
+  margin-bottom: 0;
+  opacity: 1;
+}
+
+.selectionBarInner {
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transform: translateY(-6px);
+  transition: transform 220ms ease;
+
+  .selectionBarOpen & {
+    transform: none;
+  }
+}
+
+.selectionBarInfo {
+  display: flex;
+  min-width: 0;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #f2c4bb;
+  border-radius: 8px;
+  padding: 0 4px 0 10px;
+  background: #fff3ef;
+  color: #8c2a1c;
+  font-size: 0.78rem;
+  white-space: nowrap;
+
+  button {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    flex: none;
+    place-items: center;
+    border: 0;
+    border-radius: 6px;
+    background: rgba(192, 38, 45, 0.12);
+    color: inherit;
+    cursor: pointer;
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+}
+
+.selectionBarRange {
+  overflow: hidden;
+  color: #b25849;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.selectionBarAdd {
+  display: flex;
+  min-height: 34px;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #2d6f8d;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #2d6f8d;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .header {
@@ -292,7 +379,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: var(--plan-body-padding-top) 20px 20px;
+  padding: var(--plan-body-padding-top) 16px 16px;
 }
 
 // Custody strip: one thin cell per ward, coloured by the day's caregiver.
@@ -481,6 +568,25 @@
 .dayGroup > .dayCustody {
   @include custody-tiles;
 
+  // Full-width day rows: labels stay inside their segment and the caregiver
+  // name ends with an ellipsis instead of overflowing.
+  .dayCustodyCell .custodyLabel {
+    max-width: calc(100% - 14px);
+  }
+
+  .custodyCaregiver {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .dayCustodyCell.custodySplitDay .custodyLabel:not(.custodyLabelNext) {
+    max-width: calc(var(--split-pos, 50%) - 40px);
+  }
+
+  .dayCustodyCell.custodySplitDay .custodyLabelNext {
+    max-width: calc(100% - var(--split-pos, 50%) - 24px);
+  }
+
   // No swap badge here: the two segments meet with just a small gap.
   .custodyHandoverMid {
     display: none;
@@ -658,11 +764,28 @@
   opacity: 0.8;
 }
 
+// "Opiekun" over the caregiver's name; the name ends with an ellipsis when
+// the label is width-limited.
+.custodyCaregiver {
+  display: grid;
+  flex: none;
+  line-height: 1.15;
+
+  .custodyRole {
+    font-size: 0.62rem;
+    letter-spacing: 0.02em;
+  }
+
+  .custodyLabelText {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 // Narrow panel: only avatar + caregiver name fit in the custody label.
 .compact {
   .custodyWardName,
-  .custodySeparator,
-  .custodyRole {
+  .custodySeparator {
     display: none;
   }
 }
@@ -679,6 +802,8 @@
   object-fit: cover;
   place-items: center;
   text-transform: uppercase;
+  // Thin white ring for photos and initials alike.
+  border: 1px solid #fff;
 }
 
 // Simplified mode: a lone swap icon centred on the boundary between the
@@ -750,6 +875,17 @@
   left: calc(var(--split-pos, 50%) + 50px);
 }
 
+// Last day of the week: the incoming caregiver's label must end inside the
+// grid, so the name gets an ellipsis instead of overflowing.
+.weekDay:last-child .weekStickyTop .dayCustodyCell.custodySplitDay .custodyLabel {
+  max-width: calc(100% - var(--split-pos, 50%) - 56px);
+
+  .custodyCaregiver {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+}
+
 // Custody strip of the week in the month view headers: a cell per day.
 .weekCareDots {
   display: flex;
@@ -760,6 +896,10 @@
     height: 10px;
     flex: 1;
     border-radius: 3px;
+  }
+
+  + .weekCareDots {
+    margin-top: 2px;
   }
 }
 
@@ -1053,7 +1193,9 @@
 .allDayTimeline {
   position: sticky;
   z-index: 3;
-  top: calc(-1 * var(--plan-body-padding-top));
+  // Below the sticky custody strip of the day view (set from JS), otherwise
+  // at the very top of the scroll area.
+  top: var(--all-day-sticky-top, calc(-1 * var(--plan-body-padding-top)));
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   align-items: start;
@@ -1547,6 +1689,23 @@
       cursor: wait;
     }
   }
+
+  // A photo that is also the payment proof of one of the event's expenses.
+  .eventPhotoProof {
+    position: absolute;
+    bottom: 6px;
+    left: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border-radius: 999px;
+    padding: 2px 7px;
+    background: rgba(46, 125, 50, 0.9);
+    color: #fff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1908,6 +2067,19 @@
       font-size: 16px;
     }
   }
+
+  .headerTopRow {
+    width: 100%;
+  }
+
+  .headerTopRow .toolbar {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .rangeTabs .monthRangeTab {
+    display: none;
+  }
 }
 
 .compact .eventDateTimeRange {
@@ -1959,6 +2131,7 @@
     margin-left: 14px;
   }
 
+  .topbar,
   .summary,
   .planBody {
     padding-right: 14px;
@@ -2040,7 +2213,7 @@
     bottom: 0;
     // Centered in the 12px weekGrid gap.
     left: -6px;
-    border-left: 1px dashed #dfe6eb;
+    border-left: 1px dashed #b4bfca;
     pointer-events: none;
   }
 
@@ -2266,6 +2439,12 @@
   svg {
     flex: none;
   }
+}
+
+.eventPreviewContent .eventExpensesBadge,
+.timelineEventBody .eventExpensesBadge {
+  align-self: flex-start;
+  margin: 4px 0 0;
 }
 
 .eventModalBackdrop {
@@ -2545,7 +2724,7 @@
   }
 
   .weekDay + .weekDay::before {
-    border-left-color: var(--tp-plan-line);
+    border-left-color: #3a474b;
   }
 
   .weekDay.isToday,

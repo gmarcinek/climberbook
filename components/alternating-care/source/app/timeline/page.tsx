@@ -7,14 +7,15 @@ import PageContainer from '@components/PageContainer/PageContainer';
 import { PhotoUploadDialog } from '@components/CarePhotos/PhotoUploadDialog';
 import { toEventOptions } from '@components/CarePhotos/PhotoUploadDialog';
 import type { PhotoEventOption } from '@components/CarePhotos/PhotoUploadDialog';
-import { PhotoEditDialog, PhotoWaitingRoom } from '@components/CarePhotos/PhotoWaitingRoom';
+import { PhotoEditDialog } from '@components/CarePhotos/PhotoWaitingRoom';
 import { PhotoLightbox } from '@components/CarePhotos/PhotoLightbox';
 import { photoCategoryLabel } from '@components/CarePhotos/photoCategories';
-import { ExpenseDialog } from '@components/Expenses/ExpenseDialog';
+import { ExpenseDialog, ExpenseForm } from '@components/Expenses/ExpenseDialog';
+import { ExpensesPanel } from '@components/Expenses/ExpensesPanel';
 import { getEventTypeColor } from '@modules/DashboardPage/components/DashboardEventForm/eventTypeColors';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { caregiverBackground } from '@utils/caregiverColors';
-import { careSubjectOf } from '@utils/careGroups';
+import { careSubjectOf, parseCareGroup } from '@utils/careGroups';
 import {
   CARE_PHOTOS_QUERY_KEY,
   CarePhoto,
@@ -24,7 +25,12 @@ import {
 import {
   CARE_EXPENSES_QUERY_KEY,
   CareExpense,
-  formatAmount,
+  CareExpenseSeries,
+  expenseColor,
+  expenseStatus,
+  formatSignedAmount,
+  hasProof,
+  moneyDirection,
   formatTotals,
   listCareExpenses,
   minutesToTime,
@@ -33,16 +39,22 @@ import { colorBlueGreen700, getTextColor } from '@utils/color';
 import { getEventTypeIcon } from '@utils/eventTypeIcons';
 import { useCaregiverColors, useCaregivers } from '@utils/useCaregiverColors';
 import { useCareAvatars } from '@utils/useCareAvatars';
+import { useCareWards } from '@utils/useCareWards';
+import { wardAvatarSubject } from '@utils/careWards';
 import { useOtherParent } from '@utils/useOtherParent';
 import dayjs from 'dayjs';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  CalendarClock,
   CalendarPlus,
+  CircleAlert,
+  HandCoins,
   Camera,
   CheckCircle2,
   History,
   ImagePlus,
   Images,
-  Inbox,
+  Paperclip,
   Plus,
   Search,
   Wallet,
@@ -51,12 +63,14 @@ import {
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { TimelineEventDialog } from './TimelineEventDialog';
+import settingsStyles from '../settings/settings.module.scss';
 import styles from './timeline.module.scss';
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 // History is fetched backwards in windows of this many months and shown PAGE_SIZE blocks at a time.
 const WINDOW_MONTHS = 6;
 const PAGE_SIZE = 50;
+const UPCOMING_DAYS = 7;
 const windowStart = (end: string) =>
   dayjs(end).subtract(WINDOW_MONTHS, 'month').add(1, 'day').format(DATE_FORMAT);
 const TASK_COLOR = '#5f7f8c';
@@ -68,6 +82,14 @@ const HIDDEN_TYPES = [
   CalendarEventType.Todo,
 ];
 
+// Descriptions may come from a rich-text editor; the timeline shows plain text.
+const plainText = (value?: string) =>
+  (value ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 type BlockKind = 'care' | 'event' | 'task' | 'photo' | 'expense';
 
 type TimelineBlock = {
@@ -75,6 +97,8 @@ type TimelineBlock = {
   kind: BlockKind;
   /** Caregiver of a care block. */
   subjectId?: string;
+  /** Wards a care block covers (empty when no wards are defined). */
+  wardIds?: string[];
   start: string;
   end: string;
   label: string;
@@ -139,11 +163,13 @@ const TYPE_SEARCH_WORDS: Partial<Record<CalendarEventType, string>> = {
 export default function TimelinePage() {
   const { language, user } = useAppContext();
   const isEnglish = language === 'en';
+  const selfId = `self:${user.id}`;
   const queryClient = useQueryClient();
   const { profile: otherParent } = useOtherParent();
   const savedCaregivers = useCaregivers();
   const caregiverColors = useCaregiverColors();
   const { getAvatar } = useCareAvatars(otherParent.userId);
+  const { wards } = useCareWards();
   const [search, setSearch] = useState('');
   const [isAddMenuOpen, setIsAddMenuOpen] = useState(false);
   const [eventDialog, setEventDialog] = useState<{
@@ -151,12 +177,36 @@ export default function TimelinePage() {
     initialType?: CalendarEventType;
   } | null>(null);
   const [photoUpload, setPhotoUpload] = useState<{ groupId?: string } | null>(null);
-  const [expenseDialog, setExpenseDialog] = useState<{ expense?: CareExpense } | null>(null);
+  const [expenseDialog, setExpenseDialog] = useState<{
+    expense?: CareExpense;
+    series?: CareExpenseSeries;
+    form?: ExpenseForm;
+  } | null>(null);
   const [editedPhoto, setEditedPhoto] = useState<CarePhoto | null>(null);
   const [gallery, setGallery] = useState<{ photos: CarePhoto[]; index: number } | null>(null);
-  const [tab, setTab] = useState<'timeline' | 'waiting'>('timeline');
+  const [tab, setTab] = useState<'timeline' | 'expenses'>('timeline');
+  const router = useRouter();
   const addMenuRef = useRef<HTMLDivElement>(null);
+  // Height of the pinned tabs, so the expenses search can stick right below them.
+  const stickyHeaderRef = useRef<HTMLDivElement>(null);
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0);
+  useEffect(() => {
+    const header = stickyHeaderRef.current;
+    if (!header) return;
+    const observer = new ResizeObserver(() => setStickyHeaderHeight(header.offsetHeight));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   const today = dayjs().format(DATE_FORMAT);
+  // ?tab=expenses opens that tab (also when already on the page); the old photo
+  // waiting room tab moved to the "Do zatwierdzenia" module.
+  const requestedTab = useSearchParams().get('tab');
+  useEffect(() => {
+    if (requestedTab === 'waiting') router.replace('/alternating-care/approvals');
+    if (requestedTab === 'expenses' || requestedTab === 'timeline') {
+      setTab(requestedTab);
+    }
+  }, [requestedTab, router]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -209,6 +259,16 @@ export default function TimelinePage() {
     queryKey: ['careTodos'],
     queryFn: () => listCareEvents({ type: CalendarEventType.Todo }),
   });
+  // The coming week, shown above the "now" line.
+  const upcomingEnd = dayjs(today).add(UPCOMING_DAYS, 'day').format(DATE_FORMAT);
+  const upcomingQuery = useQuery({
+    queryKey: ['careTimeline', 'upcoming', today],
+    queryFn: () =>
+      listCareEvents({
+        start: dayjs(today).add(1, 'day').format(DATE_FORMAT),
+        end: upcomingEnd,
+      }),
+  });
   const expensesQuery = useQuery({
     queryKey: [...CARE_EXPENSES_QUERY_KEY, 'all'],
     queryFn: () => listCareExpenses(),
@@ -253,12 +313,6 @@ export default function TimelinePage() {
     void photosQuery.fetchNextPage();
   };
 
-  const pendingQuery = useQuery({
-    queryKey: [...CARE_PHOTOS_QUERY_KEY, 'pending'],
-    queryFn: () => listCarePhotos({ status: 'pending' }),
-  });
-  const pendingCount = pendingQuery.data?.length ?? 0;
-
   const refreshEvents = () => {
     void queryClient.invalidateQueries({ queryKey: ['careTimeline'] });
     void queryClient.invalidateQueries({ queryKey: ['careTodos'] });
@@ -273,7 +327,12 @@ export default function TimelinePage() {
   );
 
   const blocks = useMemo(() => {
-    const events = loadedEvents.filter((event) => event.date <= today);
+    const events = [
+      ...loadedEvents.filter((event) => event.date <= today),
+      ...(upcomingQuery.data ?? []).filter(
+        (event) => event.date > today && event.date <= upcomingEnd,
+      ),
+    ];
     const photos = loadedPhotos;
     const selfSubject = `self:${user.id}`;
     const subjectOf = (event: CalendarEvent) =>
@@ -292,32 +351,67 @@ export default function TimelinePage() {
         ? caregiverColors[selfSubject] ?? colorBlueGreen700
         : caregiverBackground(subjectId, caregiverColors);
 
-    // The first care entry of a day decides who has the care (as in the calendar).
-    const ownerByDate = new Map<string, string>();
+    // Who cares for which ward each day: individual care (`CARE:<subject>~<ward>`)
+    // overrides shared care; the first entry of a kind wins (as in the calendar).
+    const sharedOwnerByDate = new Map<string, string>();
+    const wardOwnerByDate = new Map<string, Map<string, string>>();
     [...events]
       .filter((event) => event.type === CalendarEventType.Alternating)
       .sort((left, right) => left.creationTime - right.creationTime)
       .forEach((event) => {
-        if (!ownerByDate.has(event.date)) ownerByDate.set(event.date, subjectOf(event));
+        const wardId =
+          event.groupId === 'ALTERNATING' ? null : parseCareGroup(event.groupId)?.wardId;
+        if (!wardId) {
+          if (!sharedOwnerByDate.has(event.date)) {
+            sharedOwnerByDate.set(event.date, subjectOf(event));
+          }
+          return;
+        }
+        const owners = wardOwnerByDate.get(event.date) ?? new Map<string, string>();
+        if (!owners.has(wardId)) owners.set(wardId, subjectOf(event));
+        wardOwnerByDate.set(event.date, owners);
       });
+    const wardIds = wards.filter((ward) => ward.id).map((ward) => ward.id as string);
+    const wardNameOf = (wardId: string) =>
+      wards.find((ward) => ward.id === wardId)?.name ?? '';
+    const careDates = [
+      ...new Set([...sharedOwnerByDate.keys(), ...wardOwnerByDate.keys()]),
+    ].sort();
     const careBlocks: TimelineBlock[] = [];
-    [...ownerByDate.entries()]
-      .sort(([left], [right]) => left.localeCompare(right))
-      .forEach(([date, subjectId]) => {
-        const last = careBlocks.at(-1);
+    // Open block per caregiver + ward set, extended while days follow each other.
+    const openCareBlocks = new Map<string, TimelineBlock>();
+    careDates.forEach((date) => {
+      const shared = sharedOwnerByDate.get(date);
+      const owners = wardOwnerByDate.get(date);
+      const wardsBySubject = new Map<string, string[]>();
+      if (wardIds.length === 0) {
+        const subjectId = shared ?? owners?.values().next().value;
+        if (subjectId) wardsBySubject.set(subjectId, []);
+      } else {
+        wardIds.forEach((wardId) => {
+          const subjectId = owners?.get(wardId) ?? shared;
+          if (!subjectId) return;
+          wardsBySubject.set(subjectId, [...(wardsBySubject.get(subjectId) ?? []), wardId]);
+        });
+      }
+      wardsBySubject.forEach((blockWards, subjectId) => {
+        const groupKey = `${subjectId}|${blockWards.join(',')}`;
+        const last = openCareBlocks.get(groupKey);
         if (
           last &&
-          last.key.startsWith(`${subjectId}|`) &&
-          dayjs(last.end).add(1, 'day').format(DATE_FORMAT) === date
+          dayjs(last.end).add(1, 'day').format(DATE_FORMAT) === date &&
+          // Past and upcoming care never merge across the "now" line.
+          !(last.end <= today && date > today)
         ) {
           last.end = date;
           return;
         }
         const label = nameOf(subjectId);
-        careBlocks.push({
-          key: `${subjectId}|${date}`,
+        const block: TimelineBlock = {
+          key: `${groupKey}|${date}`,
           kind: 'care',
           subjectId,
+          wardIds: blockWards,
           start: date,
           end: date,
           label,
@@ -327,19 +421,43 @@ export default function TimelinePage() {
             [
               label,
               savedCaregivers.find((item) => item.subjectId === subjectId)?.role,
+              ...blockWards.map(wardNameOf),
               isEnglish ? 'care caregiver' : 'opieka opiekun',
             ].join(' '),
           ),
-        });
+        };
+        openCareBlocks.set(groupKey, block);
+        careBlocks.push(block);
       });
+    });
+
+    const expenses = expensesQuery.data ?? [];
+    const proofIdsOf = (expense: CareExpense) =>
+      expense.photoIds ?? (expense.photoId ? [expense.photoId] : []);
+    // Receipt / payment-proof photos live only with their expense.
+    const receiptPhotoIds = new Set(expenses.flatMap(proofIdsOf));
+    const photosById = new Map(photos.map((photo) => [photo.id, photo]));
+    const proofsOf = (expense: CareExpense) =>
+      proofIdsOf(expense)
+        .map((id) => photosById.get(id))
+        .filter(Boolean) as CarePhoto[];
 
     const photosByGroup = new Map<string, CarePhoto[]>();
+    // An event keeps its own photos even when one is also an expense's proof.
     photos.forEach((photo) => {
       if (!photo.groupId) return;
       photosByGroup.set(photo.groupId, [...(photosByGroup.get(photo.groupId) ?? []), photo]);
     });
+    // Receipts of expenses without an own date are shown on the expense's event.
+    expenses.forEach((expense) => {
+      if (expense.date || !expense.groupId) return;
+      const list = photosByGroup.get(expense.groupId) ?? [];
+      const missing = proofsOf(expense).filter(
+        (receipt) => !list.some((photo) => photo.id === receipt.id),
+      );
+      if (missing.length) photosByGroup.set(expense.groupId, [...list, ...missing]);
+    });
 
-    const expenses = expensesQuery.data ?? [];
     const expensesByGroup = new Map<string, CareExpense[]>();
     expenses.forEach((expense) => {
       if (!expense.groupId) return;
@@ -360,7 +478,20 @@ export default function TimelinePage() {
     const attachedGroups = new Set<string>();
     const eventBlocks: TimelineBlock[] = [];
     eventsByGroup.forEach((groupEvents, groupId) => {
-      toRuns(groupEvents.map((event) => event.date)).forEach((run, runIndex) => {
+      toRuns(groupEvents.map((event) => event.date))
+        // Runs crossing today are split at the "now" line.
+        .flatMap((run) =>
+          run.start <= today && run.end > today
+            ? [
+                { start: run.start, end: today },
+                {
+                  start: dayjs(today).add(1, 'day').format(DATE_FORMAT),
+                  end: run.end,
+                },
+              ]
+            : [run],
+        )
+        .forEach((run, runIndex) => {
         const event = groupEvents.find((item) => item.date === run.start) ?? groupEvents[0];
         // Photos and expenses of the event are shown once, on its first run.
         const groupPhotos = runIndex === 0 ? photosByGroup.get(groupId) ?? [] : [];
@@ -422,10 +553,20 @@ export default function TimelinePage() {
       })
       .filter((block) => block.end <= today);
 
-    // Photos without an event (or whose event is outside the range) are grouped per day.
+    // Photos without an event are grouped per day. Photos of an event are shown
+    // only on it (whatever their upload date); while the event's window is not
+    // loaded yet they wait, and only photos of a missing event fall back here.
+    const knownGroups = new Set(loadedEvents.map((event) => event.groupId));
     const loosePhotosByDate = new Map<string, CarePhoto[]>();
     photos
-      .filter((photo) => !photo.groupId || !attachedGroups.has(photo.groupId))
+      .filter(
+        (photo) =>
+          !receiptPhotoIds.has(photo.id) &&
+          (!photo.groupId ||
+            (!attachedGroups.has(photo.groupId) &&
+              !knownGroups.has(photo.groupId) &&
+              !hasOlder)),
+      )
       .forEach((photo) => {
         loosePhotosByDate.set(photo.takenDate, [
           ...(loosePhotosByDate.get(photo.takenDate) ?? []),
@@ -465,15 +606,23 @@ export default function TimelinePage() {
       .filter((expense) => expense.date && expense.date <= today)
       .map((expense) => {
         const eventName = expense.groupId ? eventNameByGroup.get(expense.groupId) : undefined;
-        const receipt = photos.filter((photo) => photo.id === expense.photoId);
-        const label = expense.name || (isEnglish ? 'Expense' : 'Wydatek');
+        const receipt = proofsOf(expense);
+        const label =
+          expense.name ||
+          (expense.kind === 'alimony'
+            ? isEnglish
+              ? 'Alimony'
+              : 'Alimenty'
+            : isEnglish
+              ? 'Expense'
+              : 'Wydatek');
         return {
           key: `expense|${expense.id}`,
           kind: 'expense' as const,
           start: expense.date!,
           end: expense.date!,
           label,
-          color: EXPENSE_COLOR,
+          color: expenseColor(expense, today) ?? EXPENSE_COLOR,
           description: eventName,
           expense,
           expenses: [expense],
@@ -495,6 +644,7 @@ export default function TimelinePage() {
   }, [
     caregiverColors,
     expensesQuery.data,
+    hasOlder,
     loadedEvents,
     isEnglish,
     language,
@@ -503,13 +653,22 @@ export default function TimelinePage() {
     savedCaregivers,
     todosQuery.data,
     today,
+    upcomingEnd,
+    upcomingQuery.data,
     user.id,
     user.name,
+    wards,
   ]);
 
   const query = normalize(search.trim());
+  const upcomingBlocks = blocks.filter(
+    (block) => block.start > today && (!query || block.searchText.includes(query)),
+  );
+  const pastBlocks = blocks.filter((block) => block.start <= today);
   // A block touching the oldest loaded day may continue further back; wait for that window.
-  const completeBlocks = hasOlder ? blocks.filter((block) => block.start > loadedFrom) : blocks;
+  const completeBlocks = hasOlder
+    ? pastBlocks.filter((block) => block.start > loadedFrom)
+    : pastBlocks;
   const matchingBlocks = query
     ? completeBlocks.filter((block) => block.searchText.includes(query))
     : completeBlocks;
@@ -628,8 +787,32 @@ export default function TimelinePage() {
 
   const renderBlock = (block: TimelineBlock) => {
     if (block.kind === 'care') {
+      const blockWards = (block.wardIds ?? []).map((wardId) => ({
+        id: wardId,
+        name: wards.find((ward) => ward.id === wardId)?.name ?? '',
+      }));
+      const wardNames = blockWards.map((ward) => ward.name).filter(Boolean).join(', ');
       return (
-        <div className={styles.careBlock} title={`${block.label} · ${formatRange(block)}`}>
+        <div
+          className={styles.careBlock}
+          title={`${block.label}${wardNames ? ` → ${wardNames}` : ''} · ${formatRange(block)}`}
+        >
+          {blockWards.length > 0 && (
+            <span
+              className={styles.careWards}
+              aria-label={`${isEnglish ? 'Care of' : 'Opieka nad'}: ${wardNames}`}
+              title={wardNames}
+            >
+              {blockWards.map((ward) => {
+                const avatar = getAvatar('other', wardAvatarSubject(ward.id));
+                return (
+                  <span key={ward.id} className={styles.wardAvatar} title={ward.name}>
+                    {avatar ? <img src={avatar} alt='' /> : initialsOf(ward.name || '?')}
+                  </span>
+                );
+              })}
+            </span>
+          )}
           <span className={styles.blockText}>
             <strong>{block.label}</strong>
             <small>{formatDates(block)}</small>
@@ -683,15 +866,28 @@ export default function TimelinePage() {
           }}
         >
           <span className={styles.eventIcon} aria-hidden>
-            <Wallet size={14} />
+            {expense.kind === 'alimony' ? <HandCoins size={14} /> : <Wallet size={14} />}
           </span>
           <span className={styles.blockText}>
             <strong>{block.label}</strong>
             <small>{when}</small>
+            {expenseStatus(expense, today) === 'unconfirmed' && (
+              <span className={styles.unconfirmedChip}>
+                <CircleAlert size={11} aria-hidden />
+                {isEnglish ? 'Not confirmed' : 'Niepotwierdzone'}
+              </span>
+            )}
             {renderThumbnails(block)}
           </span>
-          <span className={styles.blockDays}>
-            <strong>{formatAmount(expense.amount, expense.currency, language)}</strong>
+          <span className={`${styles.blockDays} ${styles.blockAmount}`}>
+            {hasProof(expense) && (
+              <Paperclip
+                size={14}
+                className={styles.proofIcon}
+                aria-label={isEnglish ? 'Has proof of payment' : 'Ma dowód płatności'}
+              />
+            )}
+            <strong>{formatSignedAmount(expense, selfId, language)}</strong>
           </span>
         </div>
       );
@@ -699,7 +895,14 @@ export default function TimelinePage() {
 
     const event = block.event!;
     const Icon = block.kind === 'task' ? CheckCircle2 : getEventTypeIcon(event.type);
-    const amount = block.expenses?.length ? formatTotals(block.expenses, language) : undefined;
+    const amount = block.expenses?.length
+      ? `${(() => {
+          // A sign only when every expense on the event goes the same way.
+          const directions = new Set(block.expenses.map((item) => moneyDirection(item, selfId)));
+          const [direction] = [...directions];
+          return directions.size === 1 ? (direction === 'in' ? '+' : direction === 'out' ? '−' : '') : '';
+        })()}${formatTotals(block.expenses, language)}`
+      : undefined;
     return (
       <div
         className={styles.eventBlock}
@@ -722,6 +925,9 @@ export default function TimelinePage() {
               ? `${isEnglish ? 'Closed' : 'Zamknięte'} ${formatDates(block)}`
               : formatDates(block)}
           </small>
+          {plainText(block.description) && (
+            <span className={styles.blockDescription}>{plainText(block.description)}</span>
+          )}
           {renderThumbnails(block)}
         </span>
         {block.kind === 'event' && (
@@ -739,7 +945,14 @@ export default function TimelinePage() {
           </button>
         )}
         {amount !== undefined ? (
-          <span className={styles.blockDays}>
+          <span className={`${styles.blockDays} ${styles.blockAmount}`}>
+            {block.expenses?.some(hasProof) && (
+              <Paperclip
+                size={14}
+                className={styles.proofIcon}
+                aria-label={isEnglish ? 'Has proof of payment' : 'Ma dowód płatności'}
+              />
+            )}
             <strong>{amount}</strong>
           </span>
         ) : (
@@ -751,19 +964,45 @@ export default function TimelinePage() {
 
   return (
     <PageContainer scrollable isFullWidth>
-      <main className={styles.page}>
-        <header className={styles.header}>
-          <span className={styles.headerIcon}>
-            <History size={22} aria-hidden />
+      <main
+        className={styles.page}
+        style={{ '--sticky-header-height': `${stickyHeaderHeight}px` } as CSSProperties}
+      >
+        <header className={settingsStyles.header}>
+          <span className={settingsStyles.eyebrow}>
+            {isEnglish ? 'Care calendar' : 'Kalendarz opieki'}
           </span>
-          <div>
-            <h1>{isEnglish ? 'Timeline' : 'Oś czasu'}</h1>
-            <p>
-              {isEnglish
-                ? 'Care, events, expenses, closed tasks and photos from today back in time.'
-                : 'Opieka, wydarzenia, wydatki, zamknięte zadania i zdjęcia od dziś wstecz.'}
-            </p>
-          </div>
+          <h1>{isEnglish ? 'History' : 'Historia'}</h1>
+          <p>
+            {isEnglish
+              ? 'Care, events, expenses, closed tasks and photos from today back in time.'
+              : 'Opieka, wydarzenia, wydatki, zamknięte zadania i zdjęcia od dziś wstecz.'}
+          </p>
+        </header>
+
+        <div className={styles.stickyHeader} ref={stickyHeaderRef}>
+        <div className={styles.tabsRow}>
+        <div className={styles.tabs} role='tablist'>
+          <button
+            type='button'
+            role='tab'
+            aria-selected={tab === 'timeline'}
+            onClick={() => setTab('timeline')}
+          >
+            <History size={16} aria-hidden />
+            <span className={styles.tabLabelLong}>{isEnglish ? 'Timeline' : 'Oś czasu'}</span>
+            <span className={styles.tabLabelShort}>{isEnglish ? 'Timeline' : 'Oś'}</span>
+          </button>
+          <button
+            type='button'
+            role='tab'
+            aria-selected={tab === 'expenses'}
+            onClick={() => setTab('expenses')}
+          >
+            <Wallet size={16} aria-hidden />
+            {isEnglish ? 'Expenses' : 'Wydatki'}
+          </button>
+        </div>
           <div className={styles.addMenu} ref={addMenuRef}>
             <button
               type='button'
@@ -804,6 +1043,28 @@ export default function TimelinePage() {
                   role='menuitem'
                   onClick={() => {
                     setIsAddMenuOpen(false);
+                    setExpenseDialog({ form: 'planned' });
+                  }}
+                >
+                  <CalendarClock size={16} aria-hidden />
+                  {isEnglish ? 'Plan a payment' : 'Zaplanuj wydatek'}
+                </button>
+                <button
+                  type='button'
+                  role='menuitem'
+                  onClick={() => {
+                    setIsAddMenuOpen(false);
+                    setExpenseDialog({ form: 'alimony' });
+                  }}
+                >
+                  <HandCoins size={16} aria-hidden />
+                  {isEnglish ? 'Alimony' : 'Alimenty'}
+                </button>
+                <button
+                  type='button'
+                  role='menuitem'
+                  onClick={() => {
+                    setIsAddMenuOpen(false);
                     setPhotoUpload({});
                   }}
                 >
@@ -813,34 +1074,9 @@ export default function TimelinePage() {
               </div>
             )}
           </div>
-        </header>
-
-        <div className={styles.tabs} role='tablist'>
-          <button
-            type='button'
-            role='tab'
-            aria-selected={tab === 'timeline'}
-            onClick={() => setTab('timeline')}
-          >
-            <History size={16} aria-hidden />
-            {isEnglish ? 'Timeline' : 'Oś czasu'}
-          </button>
-          <button
-            type='button'
-            role='tab'
-            aria-selected={tab === 'waiting'}
-            onClick={() => setTab('waiting')}
-          >
-            <Inbox size={16} aria-hidden />
-            {isEnglish ? 'Waiting room' : 'Poczekalnia'}
-            {pendingCount > 0 && <span className={styles.tabBadge}>{pendingCount}</span>}
-          </button>
         </div>
 
-        {tab === 'waiting' && <PhotoWaitingRoom eventOptions={eventOptions} showEmpty />}
-
         {tab === 'timeline' && (
-        <>
         <div className={styles.stickyBar}>
           <label className={styles.searchBox}>
             <Search size={16} aria-hidden />
@@ -865,15 +1101,48 @@ export default function TimelinePage() {
               </button>
             )}
           </label>
+        </div>
+        )}
+        </div>
+
+        {tab === 'timeline' && (
           <div className={styles.legend} aria-hidden>
             <span>{isEnglish ? 'Care' : 'Opieka'}</span>
             <span>{isEnglish ? 'Events' : 'Wydarzenia'}</span>
           </div>
-        </div>
+        )}
 
+        {tab === 'expenses' && (
+          <ExpensesPanel
+            onAdd={(form) => setExpenseDialog({ form })}
+            onOpen={(expense) => setExpenseDialog({ expense })}
+            onOpenSeries={(series) => setExpenseDialog({ series })}
+          />
+        )}
+
+        {tab === 'timeline' && (
+        <>
         <ol className={styles.axis} aria-busy={eventsQuery.isFetching || photosQuery.isFetching}>
+          {upcomingBlocks.length > 0 && (
+            <li className={styles.upcomingRow}>
+              <span>
+                {isEnglish ? 'Coming week' : 'Nadchodzący tydzień'}
+              </span>
+            </li>
+          )}
+          {upcomingBlocks.map((block) => (
+            <li
+              key={`upcoming-${block.key}`}
+              className={`${block.kind === 'care' ? styles.careRow : styles.eventRow} ${styles.upcomingBlock}`}
+              style={blockStyle(block)}
+            >
+              {renderBlock(block)}
+            </li>
+          ))}
           <li className={styles.todayRow}>
-            <span className={styles.todayMarker}>{isEnglish ? 'Today' : 'Dziś'}</span>
+            <span className={styles.todayMarker}>
+              {isEnglish ? 'Now' : 'Teraz'} · {dayjs(today).locale(language).format('D MMM')}
+            </span>
           </li>
           {loadedWindows === 0 && (
             <li className={styles.emptyRow}>
@@ -944,7 +1213,7 @@ export default function TimelinePage() {
           groupId={photoUpload.groupId}
           eventOptions={eventOptions}
           onClose={() => setPhotoUpload(null)}
-          onUploaded={() => setTab('waiting')}
+          onUploaded={() => router.push('/alternating-care/approvals')}
         />
       )}
       {gallery && (
@@ -968,6 +1237,8 @@ export default function TimelinePage() {
       {expenseDialog && (
         <ExpenseDialog
           expense={expenseDialog.expense}
+          series={expenseDialog.series}
+          form={expenseDialog.form}
           eventOptions={eventOptions}
           onClose={() => setExpenseDialog(null)}
         />

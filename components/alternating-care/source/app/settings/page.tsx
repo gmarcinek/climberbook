@@ -16,8 +16,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { useState } from 'react';
-import Link from 'next/link';
-import dashboardStyles from '@modules/DashboardPage/components/Dashboard/Dashboard.module.scss';
 import styles from './settings.module.scss';
 
 const handoffModes = ['simplified', 'half-day', 'hourly'] as const;
@@ -54,23 +52,6 @@ export default function UserForm() {
 
   return (
     <PageContainer scrollable isFullWidth>
-      <nav
-        className={dashboardStyles.mobileTabs}
-        aria-label={isEnglish ? 'Mobile view' : 'Widok mobilny'}
-      >
-        <Link href='/alternating-care'>{isEnglish ? 'Care' : 'Opieka'}</Link>
-        <Link href='/alternating-care/calendar'>
-          {isEnglish ? 'Calendar' : 'Kalendarz'}
-        </Link>
-        <Link href='/alternating-care/add'>Event</Link>
-        <Link
-          href='/alternating-care/settings'
-          className={dashboardStyles.activeTab}
-          aria-current='page'
-        >
-          {isEnglish ? 'Settings' : 'Ustawienia'}
-        </Link>
-      </nav>
       <main className={styles.page}>
         <header className={`${styles.header} ${styles.fullRow}`}>
           <span className={styles.eyebrow}>
@@ -80,12 +61,7 @@ export default function UserForm() {
           <p>
             {isEnglish
               ? 'Adjust how care periods are counted and keep a portable copy of your data.'
-              : 'Dostosuj liczenie okresów opieki i zachowaj przenośną kopię swoich danych.'}{' '}
-            <Link href='/alternating-care/people'>
-              {isEnglish
-                ? 'Caregivers and wards have their own page.'
-                : 'Opiekunowie i podopieczni mają osobną stronę.'}
-            </Link>
+              : 'Dostosuj liczenie okresów opieki i zachowaj przenośną kopię swoich danych.'}
           </p>
         </header>
 
@@ -202,7 +178,8 @@ export default function UserForm() {
           </div>
         </section>
 
-        <section className={`${styles.card} ${styles.dangerZone}`}>
+        <hr className={`${styles.dangerDivider} ${styles.fullRow}`} />
+        <section className={`${styles.card} ${styles.dangerZone} ${styles.fullRow}`}>
           <div className={styles.cardHeader}>
             <span className={`${styles.icon} ${styles.dangerIcon}`}>
               <ShieldAlert size={20} aria-hidden />

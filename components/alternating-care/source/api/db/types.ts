@@ -27,7 +27,7 @@ export enum CalendarEventType {
   Culture = 'CULTURE',
   Outing = 'OUTING',
   Extracurricular = 'EXTRACURRICULAR',
-  /** Legacy: expenses are care_expenses now; kept for stored photo categories and icons. */
+  /** Expense event (usually a point in time); amounts live in care_expenses linked by groupId. */
   Expense = 'EXPENSE',
   Todo = 'TODO',
 }

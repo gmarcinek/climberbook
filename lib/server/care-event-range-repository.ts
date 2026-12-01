@@ -100,7 +100,8 @@ function normalizeEvents(input: unknown) {
           !Number.isInteger(endTime) ||
           endTime < 0 ||
           endTime >= 1440)) ||
-      ((startTime === undefined) !== (endTime === undefined)) ||
+      // Point events have a start time without an end; never the reverse.
+      (startTime === undefined && endTime !== undefined) ||
       (typeof startTime === "number" &&
         typeof endTime === "number" &&
         endTime <= startTime &&

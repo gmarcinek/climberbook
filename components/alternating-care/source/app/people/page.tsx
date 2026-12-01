@@ -15,7 +15,7 @@ import {
 } from '@utils/caregiverColors';
 import { colorBlueGreen700 } from '@utils/color';
 import { CareAvatarRole, useCareAvatars } from '@utils/useCareAvatars';
-import { CAREGIVER_ROLES } from '@utils/caregiverRoles';
+import { CAREGIVER_ROLES, PARENT_ROLES } from '@utils/caregiverRoles';
 import {
   CareWard,
   WARD_KINDS,
@@ -30,6 +30,9 @@ import { otherParentSubjectId, useOtherParent } from '@utils/useOtherParent';
 import dayjs from 'dayjs';
 import {
   Baby,
+  BookOpen,
+  Cake,
+  CalendarRange,
   Camera,
   HeartHandshake,
   House,
@@ -37,18 +40,29 @@ import {
   Package,
   PawPrint,
   Pencil,
+  Plus,
   RotateCcw,
   Stethoscope,
+  StickyNote,
   Trash2,
+  UserPlus,
   UsersRound,
+  X,
 } from 'lucide-react';
 import { CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import photoStyles from '@components/CarePhotos/carePhotos.module.scss';
 import styles from '../settings/settings.module.scss';
+import { InviteCaregiverDialog } from './InviteCaregiverDialog';
 import peopleStyles from './people.module.scss';
 
-const PREVIEW_MONTH_MIN_WIDTH = 360;
-const PREVIEW_MONTH_GAP = 16;
-const PREVIEW_MONTH_MAX_COLUMNS = 5;
+// 1 lekcja, 2–4 lekcje, 5+ (and 12–14) lekcji.
+const polishLessons = (count: number) =>
+  count === 1
+    ? 'lekcja'
+    : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14)
+      ? 'lekcje'
+      : 'lekcji';
 
 const WARD_KIND_ICONS: Record<WardKind, LucideIcon> = {
   child: Baby,
@@ -138,8 +152,13 @@ export default function PeoplePage() {
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [caregivers, setCaregivers] = useState<Caregiver[]>([]);
   const [isAddingCaregiver, setIsAddingCaregiver] = useState(false);
+  const [isInvitingCaregiver, setIsInvitingCaregiver] = useState(false);
   const [newCaregiverName, setNewCaregiverName] = useState('');
   const [newCaregiverRole, setNewCaregiverRole] = useState('rodzina');
+  // Pre-generated so the form can preview the default colour and attach the photo.
+  const [newCaregiverId, setNewCaregiverId] = useState(() => crypto.randomUUID());
+  const [newCaregiverColor, setNewCaregiverColor] = useState<string | null>(null);
+  const [newCaregiverPhoto, setNewCaregiverPhoto] = useState<string | null>(null);
   const [caregiverError, setCaregiverError] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [colorDrafts, setColorDrafts] = useState<Record<string, string | null>>(
@@ -150,30 +169,8 @@ export default function PeoplePage() {
   );
   const queryClient = useQueryClient();
   const previewMonth = dayjs().startOf('month');
-  const [previewGrid, setPreviewGrid] = useState<HTMLDivElement | null>(null);
-  const [previewColumns, setPreviewColumns] = useState(1);
-
-  // Same month sizing as the dashboard grid: 360–500px per month, up to 5.
-  useEffect(() => {
-    if (!previewGrid) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry.contentRect.width;
-      setPreviewColumns(
-        Math.min(
-          PREVIEW_MONTH_MAX_COLUMNS,
-          Math.max(
-            1,
-            Math.floor(
-              (width + PREVIEW_MONTH_GAP) /
-                (PREVIEW_MONTH_MIN_WIDTH + PREVIEW_MONTH_GAP)
-            )
-          )
-        )
-      );
-    });
-    observer.observe(previewGrid);
-    return () => observer.disconnect();
-  }, [previewGrid]);
+  // The care colour preview shows a single month.
+  const previewColumns = 1;
   const searchContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -709,13 +706,195 @@ export default function PeoplePage() {
           <span className={styles.eyebrow}>
             {isEnglish ? 'Care calendar' : 'Kalendarz opieki'}
           </span>
-          <h1>{isEnglish ? 'Caregivers & wards' : 'Opiekunowie i podopieczni'}</h1>
+          <h1>{isEnglish ? 'Wards & caregivers' : 'Podopieczni i opiekunowie'}</h1>
           <p>
             {isEnglish
-              ? 'People who provide care and everyone or everything that is cared for.'
-              : 'Osoby sprawujące opiekę oraz wszyscy i wszystko, czym się opiekujecie.'}
+              ? 'Everyone or everything that is cared for, and the people who provide care.'
+              : 'Wszyscy i wszystko, czym się opiekujecie, oraz osoby sprawujące opiekę.'}
           </p>
         </header>
+
+        <section className={`${styles.card} ${styles.fullRow}`}>
+          <div className={styles.cardHeader}>
+            <span className={styles.icon}>
+              <UsersRound size={20} aria-hidden />
+            </span>
+            <div>
+              <h2>{isEnglish ? 'Wards' : 'Podopieczni'}</h2>
+              <p>
+                {isEnglish
+                  ? 'A ward can be a child, an animal, a property, a senior, a patient or a movable item.'
+                  : 'Podopiecznym może być dziecko, zwierzę, nieruchomość, osoba starsza, pacjent lub ruchomość.'}
+              </p>
+            </div>
+            {!wardDraft && (
+              <button
+                type='button'
+                className={`${styles.secondaryActionButton} ${peopleStyles.headerAction}`}
+                onClick={() => setWardDraft(EMPTY_WARD_DRAFT)}
+              >
+                <Plus size={15} aria-hidden />
+                {isEnglish ? 'Add ward' : 'Dodaj podopiecznego'}
+              </button>
+            )}
+          </div>
+
+          {wards.length > 0 ? (
+            <div className={peopleStyles.wardGrid}>
+              {wards.map((ward) => {
+                const Icon = WARD_KIND_ICONS[ward.kind] ?? Package;
+                const avatarSubject = ward.id
+                  ? wardAvatarSubject(ward.id)
+                  : undefined;
+                const avatar = avatarSubject
+                  ? getAvatar('other', avatarSubject)
+                  : null;
+                return (
+                  <article className={peopleStyles.wardCard} key={ward.id}>
+                    <div className={peopleStyles.wardHero}>
+                      <span className={peopleStyles.wardAvatar}>
+                        {avatar ? (
+                          <img src={avatar} alt='' />
+                        ) : (
+                          <Icon size={46} aria-hidden />
+                        )}
+                      </span>
+                      <label className={peopleStyles.wardPhotoButton}>
+                        <Camera size={14} aria-hidden />
+                        {isEnglish ? 'Photo' : 'Zdjęcie'}
+                        <input
+                          type='file'
+                          accept='image/*'
+                          onChange={(event) => {
+                            void handleAvatarUpload(
+                              'other',
+                              event.target.files?.[0],
+                              avatarSubject
+                            );
+                            event.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                    <div className={peopleStyles.wardBody}>
+                      <span className={peopleStyles.wardKind}>
+                        <Icon size={13} aria-hidden />
+                        {wardKindLabel(ward.kind)}
+                      </span>
+                      <h3 className={peopleStyles.wardName}>{ward.name}</h3>
+                      <dl className={peopleStyles.wardFacts}>
+                        {ward.kind === 'child' && (
+                          <div>
+                            <dt>
+                              <Cake size={14} aria-hidden />
+                              {isEnglish ? 'Age' : 'Wiek'}
+                            </dt>
+                            <dd>
+                              {ward.birthDate && wardAge(ward.birthDate) !== null
+                                ? `${formatAge(wardAge(ward.birthDate)!, isEnglish)} · ${
+                                    isEnglish ? 'born' : 'ur.'
+                                  } ${dayjs(ward.birthDate).locale(language).format('D MMMM YYYY')}`
+                                : isEnglish
+                                  ? 'Birth date not set'
+                                  : 'Brak daty urodzenia'}
+                            </dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>
+                            <CalendarRange size={14} aria-hidden />
+                            {isEnglish ? 'Care' : 'Opieka'}
+                          </dt>
+                          <dd>
+                            {ward.careStart && ward.careEnd
+                              ? `${dayjs(ward.careStart).locale(language).format('D MMM YYYY')} – ${dayjs(
+                                  ward.careEnd,
+                                )
+                                  .locale(language)
+                                  .format('D MMM YYYY')}`
+                              : isEnglish
+                                ? 'No care planned yet'
+                                : 'Opieka jeszcze nie zaplanowana'}
+                          </dd>
+                        </div>
+                        {(ward.lessonPlan?.lessons.length ?? 0) > 0 && (
+                          <div>
+                            <dt>
+                              <BookOpen size={14} aria-hidden />
+                              {isEnglish ? 'Lessons' : 'Plan lekcji'}
+                            </dt>
+                            <dd>
+                              {isEnglish
+                                ? `${ward.lessonPlan!.lessons.length} lessons a week`
+                                : `${ward.lessonPlan!.lessons.length} ${polishLessons(
+                                    ward.lessonPlan!.lessons.length,
+                                  )} w tygodniu`}
+                            </dd>
+                          </div>
+                        )}
+                        {ward.note && (
+                          <div>
+                            <dt>
+                              <StickyNote size={14} aria-hidden />
+                              {isEnglish ? 'Note' : 'Notatka'}
+                            </dt>
+                            <dd>{ward.note}</dd>
+                          </div>
+                        )}
+                      </dl>
+                    </div>
+                    <footer className={peopleStyles.wardActions}>
+                      <button
+                        type='button'
+                        className={peopleStyles.wardEditButton}
+                        onClick={() =>
+                          setWardDraft({
+                            id: ward.id,
+                            name: ward.name,
+                            kind: ward.kind,
+                            note: ward.note ?? '',
+                            birthDate: ward.birthDate ?? '',
+                            birthDateInput: formatBirthDateInput(
+                              ward.birthDate ?? '',
+                              isEnglish
+                            ),
+                          })
+                        }
+                      >
+                        <Pencil size={15} aria-hidden />
+                        {isEnglish ? 'Edit' : 'Edytuj'}
+                      </button>
+                      <button
+                        type='button'
+                        className={peopleStyles.iconButton}
+                        aria-label={isEnglish ? 'Remove' : 'Usuń'}
+                        title={isEnglish ? 'Remove' : 'Usuń'}
+                        onClick={() => void removeWard(ward)}
+                      >
+                        <Trash2 size={15} aria-hidden />
+                      </button>
+                    </footer>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            !wardDraft && (
+              <p className={peopleStyles.emptyWards}>
+                {isEnglish
+                  ? 'No wards yet.'
+                  : 'Nie dodano jeszcze żadnego podopiecznego.'}
+              </p>
+            )
+          )}
+
+          {wardDraft && wardForm}
+          {wardError && (
+            <p className={styles.avatarError} role='alert'>
+              {wardError}
+            </p>
+          )}
+        </section>
 
         <section className={`${styles.card} ${styles.fullRow}`}>
           <div className={styles.cardHeader}>
@@ -726,15 +905,36 @@ export default function PeoplePage() {
               <h2>{isEnglish ? 'Caregivers' : 'Opiekunowie'}</h2>
               <p>
                 {isEnglish
-                  ? 'Manage the people who provide care, their roles and avatars. Mark one of them as the other parent — the main additional user (platform account or virtual user).'
-                  : 'Zarządzaj osobami sprawującymi opiekę, ich rolami i avatarami. Jedną z nich oznacz jako drugiego rodzica — głównego dodatkowego użytkownika (konto z platformy lub użytkownik wirtualny).'}
+                  ? 'Manage the people who provide care, their roles and avatars. A caregiver with the role dad or mum automatically becomes the other parent — the main additional user (platform account or virtual user).'
+                  : 'Zarządzaj osobami sprawującymi opiekę, ich rolami i avatarami. Osoba z rolą tata lub mama automatycznie zostaje drugim rodzicem — głównym dodatkowym użytkownikiem (konto z platformy lub użytkownik wirtualny).'}
               </p>
+            </div>
+            <div className={peopleStyles.headerActions}>
+              <button
+                type='button'
+                className={`${styles.secondaryActionButton} ${peopleStyles.headerAction}`}
+                onClick={() => setIsInvitingCaregiver(true)}
+              >
+                <UserPlus size={15} aria-hidden />
+                {isEnglish ? 'Invite caregiver' : 'Zaproś opiekuna'}
+              </button>
+              <button
+                type='button'
+                className={`${styles.secondaryActionButton} ${peopleStyles.headerAction}`}
+                onClick={() => {
+                  setCaregiverError(null);
+                  setIsAddingCaregiver(true);
+                }}
+              >
+                <Plus size={15} aria-hidden />
+                {isEnglish ? 'Add caregiver' : 'Dodaj opiekuna'}
+              </button>
             </div>
           </div>
 
-          <div className={styles.caregiversLayout}>
+          <div className={`${styles.caregiversLayout} ${peopleStyles.personLayout}`}>
           <div className={styles.caregiversColumn}>
-          <div className={styles.avatarGrid}>
+          <div className={`${styles.avatarGrid} ${peopleStyles.personGrid}`}>
             {(isHydrated ? displayedCaregivers : []).map((caregiver) => {
               const avatarRole: CareAvatarRole =
                 caregiver.subjectId === `self:${user.id}` ? 'mine' : 'other';
@@ -756,127 +956,44 @@ export default function PeoplePage() {
                   : isForeignSelf
                     ? null
                     : getAvatar('other', avatarSubjectId);
+              const isOtherParent =
+                hasOtherParent && caregiver.subjectId === otherParentSubject;
+              const careColor =
+                careColorOf(caregiver) ?? defaultCareColor(caregiver.subjectId, theme);
+              const removePhotoLabel = isEnglish ? 'Remove photo' : 'Usuń zdjęcie';
+              const removeCaregiverLabel = isEnglish
+                ? `Remove caregiver ${caregiver.name}`
+                : `Usuń opiekuna: ${caregiver.name}`;
               return (
-              <div className={styles.avatarEditor} key={caregiver.subjectId}>
-                <span className={styles.avatarPreview}>
-                  {avatar ? (
-                    <img src={avatar} alt='' />
-                  ) : (
-                    caregiver.name.trim().charAt(0).toUpperCase() || '?'
-                  )}
-                </span>
-                <div>
-                  {nameDraft?.subjectId === caregiver.subjectId ? (
-                    <input
-                      className={peopleStyles.caregiverNameInput}
-                      value={nameDraft.value}
-                      maxLength={120}
-                      autoFocus
-                      aria-label={isEnglish ? 'Name' : 'Nazwa'}
-                      onChange={(event) =>
-                        setNameDraft({
-                          subjectId: caregiver.subjectId,
-                          value: event.target.value,
-                        })
-                      }
-                      onBlur={(event) =>
-                        void renameCaregiver(caregiver, event.target.value)
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') event.currentTarget.blur();
-                        if (event.key === 'Escape') setNameDraft(null);
-                      }}
-                    />
-                  ) : (
-                    <span className={peopleStyles.caregiverName}>
-                      <strong>{caregiver.name}</strong>
-                      <button
-                        type='button'
-                        className={peopleStyles.caregiverNameEdit}
-                        aria-label={
-                          isEnglish
-                            ? `Rename ${caregiver.name}`
-                            : `Zmień nazwę: ${caregiver.name}`
-                        }
-                        title={isEnglish ? 'Rename' : 'Zmień nazwę'}
-                        onClick={() =>
-                          setNameDraft({
-                            subjectId: caregiver.subjectId,
-                            value: caregiver.name,
-                          })
-                        }
-                      >
-                        <Pencil size={13} aria-hidden />
-                      </button>
+              <article
+                className={`${styles.caregiverCard} ${peopleStyles.personCard}`}
+                key={caregiver.subjectId}
+                style={{ '--hero-color': careColor } as CSSProperties}
+              >
+                <header className={`${styles.caregiverHead} ${peopleStyles.personHero}`}>
+                  <div className={styles.caregiverAvatarWrap}>
+                  <label
+                    className={`${styles.caregiverAvatar} ${peopleStyles.personAvatar}`}
+                    title={isEnglish ? 'Change photo' : 'Zmień zdjęcie'}
+                  >
+                    {avatar ? (
+                      <img src={avatar} alt='' />
+                    ) : (
+                      <span className={styles.caregiverInitial}>
+                        {caregiver.name.trim().charAt(0).toUpperCase() || '?'}
+                      </span>
+                    )}
+                    <span className={styles.caregiverAvatarBadge} aria-hidden>
+                      <Camera size={13} />
                     </span>
-                  )}
-                  <small>
-                    {caregiver.subjectId === `self:${user.id}`
-                      ? isEnglish
-                        ? 'Your account'
-                        : 'Twoje konto'
-                      : caregiver.linkedUserId
-                        ? isEnglish
-                          ? 'Platform account'
-                          : 'Konto z platformy'
-                        : isEnglish
-                          ? 'Virtual user'
-                          : 'Użytkownik wirtualny'}
-                  </small>
-                  {caregiver.subjectId !== `self:${user.id}` && (
-                    <button
-                      type='button'
-                      className={styles.otherParentToggle}
-                      data-active={
-                        hasOtherParent &&
-                        caregiver.subjectId === otherParentSubject
-                      }
-                      onClick={() => markOtherParent(caregiver)}
-                    >
-                      {hasOtherParent &&
-                      caregiver.subjectId === otherParentSubject
-                        ? isEnglish
-                          ? '★ Other parent'
-                          : '★ Drugi rodzic'
-                        : isEnglish
-                          ? 'Set as other parent'
-                          : 'Ustaw jako drugiego rodzica'}
-                    </button>
-                  )}
-                </div>
-                <select
-                  className={styles.caregiverRoleSelect}
-                  aria-label={isEnglish ? `Role for ${caregiver.name}` : `Rola: ${caregiver.name}`}
-                  value={caregiver.role}
-                  onChange={(event) => {
-                    const next = { ...caregiver, role: event.target.value };
-                    setCaregivers((current) =>
-                      current.map((item) =>
-                        item.subjectId === next.subjectId ? next : item
-                      )
-                    );
-                    void saveCaregiver(next).catch((error) =>
-                      setCaregiverError(
-                        error instanceof Error
-                          ? error.message
-                          : 'Nie udało się zapisać roli.'
-                      )
-                    );
-                  }}
-                >
-                  {CAREGIVER_ROLES.map((role) => (
-                    <option key={role} value={role}>
-                      {role}
-                    </option>
-                  ))}
-                </select>
-                {(
-                  <label className={styles.avatarUploadButton}>
-                    <Camera size={15} aria-hidden />
-                    {isEnglish ? 'Change photo' : 'Zmień zdjęcie'}
                     <input
                       type='file'
                       accept='image/*'
+                      aria-label={
+                        isEnglish
+                          ? `Change photo: ${caregiver.name}`
+                          : `Zmień zdjęcie: ${caregiver.name}`
+                      }
                       onChange={(event) => {
                         void handleAvatarUpload(
                           avatarRole,
@@ -887,82 +1004,324 @@ export default function PeoplePage() {
                       }}
                     />
                   </label>
-                )}
-                {(avatar || isRemovableCaregiver) && (
-                  <button
-                    type='button'
-                    className={styles.avatarRemoveButton}
-                    aria-label={
-                      isRemovableCaregiver
-                        ? isEnglish
-                          ? 'Remove caregiver'
-                          : 'Usuń opiekuna'
-                        : isEnglish
-                          ? 'Remove avatar'
-                          : 'Usuń avatar'
-                    }
-                    title={
-                      isRemovableCaregiver
-                        ? isEnglish
-                          ? 'Remove caregiver'
-                          : 'Usuń opiekuna'
-                        : isEnglish
-                          ? 'Remove avatar'
-                          : 'Usuń avatar'
-                    }
-                    onClick={() => {
-                      const operation = isRemovableCaregiver
-                        ? removeCaregiver(caregiver)
-                        : setAvatar(avatarRole, null, avatarSubjectId);
-                      void operation
-                        .then(() => setAvatarError(null))
-                        .catch(() =>
-                          setAvatarError(
+                  {avatar && (
+                    <button
+                      type='button'
+                      className={styles.caregiverPhotoRemove}
+                      aria-label={removePhotoLabel}
+                      title={removePhotoLabel}
+                      onClick={() =>
+                        void setAvatar(avatarRole, null, avatarSubjectId)
+                          .then(() => setAvatarError(null))
+                          .catch(() =>
+                            setAvatarError(
+                              isEnglish
+                                ? 'Could not remove this photo.'
+                                : 'Nie udało się usunąć zdjęcia.'
+                            )
+                          )
+                      }
+                    >
+                      <X size={12} aria-hidden />
+                    </button>
+                  )}
+                  </div>
+                  <div className={`${styles.caregiverIdentity} ${peopleStyles.personIdentity}`}>
+                    {nameDraft?.subjectId === caregiver.subjectId ? (
+                      <input
+                        className={peopleStyles.caregiverNameInput}
+                        value={nameDraft.value}
+                        maxLength={120}
+                        autoFocus
+                        aria-label={isEnglish ? 'Name' : 'Nazwa'}
+                        onChange={(event) =>
+                          setNameDraft({
+                            subjectId: caregiver.subjectId,
+                            value: event.target.value,
+                          })
+                        }
+                        onBlur={(event) =>
+                          void renameCaregiver(caregiver, event.target.value)
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') event.currentTarget.blur();
+                          if (event.key === 'Escape') setNameDraft(null);
+                        }}
+                      />
+                    ) : (
+                      <span className={peopleStyles.caregiverName}>
+                        <strong>{caregiver.name}</strong>
+                        <button
+                          type='button'
+                          className={peopleStyles.caregiverNameEdit}
+                          aria-label={
                             isEnglish
-                              ? 'Could not remove this avatar.'
-                              : 'Nie udało się usunąć avatara.'
+                              ? `Rename ${caregiver.name}`
+                              : `Zmień nazwę: ${caregiver.name}`
+                          }
+                          title={isEnglish ? 'Rename' : 'Zmień nazwę'}
+                          onClick={() =>
+                            setNameDraft({
+                              subjectId: caregiver.subjectId,
+                              value: caregiver.name,
+                            })
+                          }
+                        >
+                          <Pencil size={13} aria-hidden />
+                        </button>
+                      </span>
+                    )}
+                    <small>
+                      {caregiver.subjectId === `self:${user.id}`
+                        ? isEnglish
+                          ? 'Your account'
+                          : 'Twoje konto'
+                        : caregiver.linkedUserId
+                          ? isEnglish
+                            ? 'Platform account'
+                            : 'Konto z platformy'
+                          : isEnglish
+                            ? 'Virtual user'
+                            : 'Użytkownik wirtualny'}
+                    </small>
+                  </div>
+                  {isRemovableCaregiver && (
+                    <button
+                      type='button'
+                      className={`${styles.caregiverRemove} ${peopleStyles.personRemove}`}
+                      aria-label={removeCaregiverLabel}
+                      title={isEnglish ? 'Remove caregiver' : 'Usuń opiekuna'}
+                      onClick={() => {
+                        const question = isEnglish
+                          ? `Remove ${caregiver.name} from caregivers?`
+                          : `Usunąć ${caregiver.name} z opiekunów?`;
+                        if (!window.confirm(question)) return;
+                        void removeCaregiver(caregiver)
+                          .then(() => setCaregiverError(null))
+                          .catch((error) =>
+                            setCaregiverError(
+                              error instanceof Error
+                                ? error.message
+                                : 'Nie udało się usunąć opiekuna.'
+                            )
+                          );
+                      }}
+                    >
+                      <Trash2 size={16} aria-hidden />
+                    </button>
+                  )}
+                </header>
+
+                <div className={`${styles.caregiverControls} ${peopleStyles.personControls}`}>
+                  <label className={styles.caregiverField}>
+                    <span>{isEnglish ? 'Role' : 'Rola'}</span>
+                    <select
+                      aria-label={
+                        isEnglish ? `Role for ${caregiver.name}` : `Rola: ${caregiver.name}`
+                      }
+                      value={caregiver.role}
+                      onChange={(event) => {
+                        const next = { ...caregiver, role: event.target.value };
+                        setCaregivers((current) =>
+                          current.map((item) =>
+                            item.subjectId === next.subjectId ? next : item
                           )
                         );
-                    }}
-                  >
-                    <Trash2 size={15} aria-hidden />
-                  </button>
-                )}
-                <div className={styles.careColorRow}>
-                  <span>
-                    {isEnglish
-                      ? 'Care day colour in the calendar'
-                      : 'Kolor dni opieki w kalendarzu'}
-                  </span>
-                  <input
-                    type='color'
-                    aria-label={
-                      isEnglish
-                        ? `Day colour for ${caregiver.name}`
-                        : `Kolor dni: ${caregiver.name}`
-                    }
-                    value={
-                      careColorOf(caregiver) ?? defaultCareColor(caregiver.subjectId, theme)
-                    }
-                    onChange={(event) =>
-                      changeCareColor(caregiver, event.target.value)
-                    }
-                  />
-                  <button
-                    type='button'
-                    disabled={!careColorOf(caregiver)}
-                    onClick={() => changeCareColor(caregiver, null)}
-                    title={isEnglish ? 'Reset to default' : 'Przywróć domyślny'}
-                  >
-                    <RotateCcw size={13} aria-hidden />
-                    {isEnglish ? 'Default' : 'Domyślny'}
-                  </button>
+                        // The other parent follows the parent roles (tata/mama…).
+                        if (caregiver.subjectId !== `self:${user.id}`) {
+                          if (PARENT_ROLES.includes(next.role)) {
+                            markOtherParent(next);
+                          } else if (isOtherParent) {
+                            const replacement = displayedCaregivers.find(
+                              (item) =>
+                                item.subjectId !== caregiver.subjectId &&
+                                item.subjectId !== `self:${user.id}` &&
+                                PARENT_ROLES.includes(item.role)
+                            );
+                            if (replacement) markOtherParent(replacement);
+                            else setProfile({ name: '' });
+                          }
+                        }
+                        void saveCaregiver(next).catch((error) =>
+                          setCaregiverError(
+                            error instanceof Error
+                              ? error.message
+                              : 'Nie udało się zapisać roli.'
+                          )
+                        );
+                      }}
+                    >
+                      {CAREGIVER_ROLES.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className={styles.caregiverField}>
+                    <span>{isEnglish ? 'Care day colour' : 'Kolor dni opieki'}</span>
+                    <div className={styles.colorControl}>
+                      <label className={styles.colorSwatch} style={{ background: careColor }}>
+                        <input
+                          type='color'
+                          aria-label={
+                            isEnglish
+                              ? `Day colour for ${caregiver.name}`
+                              : `Kolor dni: ${caregiver.name}`
+                          }
+                          value={careColor}
+                          onChange={(event) =>
+                            changeCareColor(caregiver, event.target.value)
+                          }
+                        />
+                      </label>
+                      <code>{careColor}</code>
+                      {careColorOf(caregiver) && (
+                        <button
+                          type='button'
+                          className={styles.colorReset}
+                          onClick={() => changeCareColor(caregiver, null)}
+                          aria-label={isEnglish ? 'Reset to default' : 'Przywróć domyślny'}
+                          title={isEnglish ? 'Reset to default' : 'Przywróć domyślny'}
+                        >
+                          <RotateCcw size={14} aria-hidden />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isOtherParent && (
+                    <span className={styles.otherParentBadge}>
+                      {isEnglish ? '★ Other parent' : '★ Drugi rodzic'}
+                    </span>
+                  )}
                 </div>
-              </div>
+              </article>
             );})}
           </div>
-          {isAddingCaregiver ? (
-            <div className={styles.addCaregiverForm}>
+          {isAddingCaregiver && createPortal(
+            <div
+              className={photoStyles.backdrop}
+              role='presentation'
+              onMouseDown={() => setIsAddingCaregiver(false)}
+            >
+            <section
+              className={photoStyles.dialog}
+              role='dialog'
+              aria-modal='true'
+              aria-labelledby='add-caregiver-title'
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              <header className={photoStyles.dialogHeader}>
+                <span className={photoStyles.dialogIcon}>
+                  <Plus size={20} aria-hidden />
+                </span>
+                <div>
+                  <small>{isEnglish ? 'Caregivers' : 'Opiekunowie'}</small>
+                  <h3 id='add-caregiver-title'>
+                    {isEnglish ? 'Add a caregiver' : 'Dodaj opiekuna'}
+                  </h3>
+                </div>
+                <button
+                  type='button'
+                  onClick={() => setIsAddingCaregiver(false)}
+                  aria-label={isEnglish ? 'Close' : 'Zamknij'}
+                >
+                  <X size={18} aria-hidden />
+                </button>
+              </header>
+            <div className={peopleStyles.addForm}>
+              <div className={peopleStyles.addFormLook}>
+                <div className={styles.caregiverAvatarWrap}>
+                  <label
+                    className={`${styles.caregiverAvatar} ${peopleStyles.addFormAvatar}`}
+                    title={isEnglish ? 'Add photo' : 'Dodaj zdjęcie'}
+                  >
+                    {newCaregiverPhoto ? (
+                      <img src={newCaregiverPhoto} alt='' />
+                    ) : (
+                      <span className={styles.caregiverInitial}>
+                        {newCaregiverName.trim().charAt(0).toUpperCase() || '?'}
+                      </span>
+                    )}
+                    <span className={styles.caregiverAvatarBadge} aria-hidden>
+                      <Camera size={13} />
+                    </span>
+                    <input
+                      type='file'
+                      accept='image/*'
+                      aria-label={isEnglish ? 'Photo' : 'Zdjęcie'}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = '';
+                        if (!file) return;
+                        if (!file.type.startsWith('image/')) {
+                          setCaregiverError(
+                            isEnglish ? 'Choose an image file.' : 'Wybierz plik obrazu.'
+                          );
+                          return;
+                        }
+                        void resizeAvatar(file)
+                          .then((data) => {
+                            setNewCaregiverPhoto(data);
+                            setCaregiverError(null);
+                          })
+                          .catch(() =>
+                            setCaregiverError(
+                              isEnglish
+                                ? 'Could not process this image.'
+                                : 'Nie udało się przetworzyć obrazu.'
+                            )
+                          );
+                      }}
+                    />
+                  </label>
+                  {newCaregiverPhoto && (
+                    <button
+                      type='button'
+                      className={styles.caregiverPhotoRemove}
+                      aria-label={isEnglish ? 'Remove photo' : 'Usuń zdjęcie'}
+                      title={isEnglish ? 'Remove photo' : 'Usuń zdjęcie'}
+                      onClick={() => setNewCaregiverPhoto(null)}
+                    >
+                      <X size={12} aria-hidden />
+                    </button>
+                  )}
+                </div>
+                <div className={styles.caregiverField}>
+                  <span>{isEnglish ? 'Care day colour' : 'Kolor dni opieki'}</span>
+                  {(() => {
+                    const color =
+                      newCaregiverColor ??
+                      defaultCareColor(`caregiver:${newCaregiverId}`, theme);
+                    return (
+                      <div className={styles.colorControl}>
+                        <label className={styles.colorSwatch} style={{ background: color }}>
+                          <input
+                            type='color'
+                            aria-label={isEnglish ? 'Day colour' : 'Kolor dni'}
+                            value={color}
+                            onChange={(event) => setNewCaregiverColor(event.target.value)}
+                          />
+                        </label>
+                        <code>{color}</code>
+                        {newCaregiverColor && (
+                          <button
+                            type='button'
+                            className={styles.colorReset}
+                            onClick={() => setNewCaregiverColor(null)}
+                            aria-label={isEnglish ? 'Reset to default' : 'Przywróć domyślny'}
+                            title={isEnglish ? 'Reset to default' : 'Przywróć domyślny'}
+                          >
+                            <RotateCcw size={14} aria-hidden />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              </div>
               <label className={styles.field}>
                 <span>{isEnglish ? 'Name' : 'Imię i nazwisko'}</span>
                 <input
@@ -1000,7 +1359,7 @@ export default function PeoplePage() {
                 {isUserListVisible && userSearch.trim().length >= 2 && (
                   <div
                     id='entra-user-results'
-                    className={styles.searchResults}
+                    className={`${styles.searchResults} ${peopleStyles.addFormResults}`}
                     role='listbox'
                   >
                     {isSearching && (
@@ -1055,20 +1414,48 @@ export default function PeoplePage() {
                   ))}
                 </select>
               </label>
+              {caregiverError && (
+                <p className={styles.avatarError} role='alert'>{caregiverError}</p>
+              )}
+            </div>
+            <footer className={peopleStyles.addFormFooter}>
+              <button
+                type='button'
+                className={styles.secondaryActionButton}
+                onClick={() => setIsAddingCaregiver(false)}
+              >
+                {isEnglish ? 'Cancel' : 'Anuluj'}
+              </button>
               <button
                 type='button'
                 className={styles.actionButton}
                 disabled={!newCaregiverName.trim()}
                 onClick={() => {
+                  const subjectId = `caregiver:${newCaregiverId}`;
                   void saveCaregiver({
-                    subjectId: `caregiver:${crypto.randomUUID()}`,
+                    subjectId,
                     name: newCaregiverName,
                     role: newCaregiverRole,
                     linkedUserId: selectedUserId || null,
+                    ...(newCaregiverColor
+                      ? { color: newCaregiverColor, theme }
+                      : {}),
                   })
-                    .then(() => {
+                    .then(async (saved) => {
+                      if (PARENT_ROLES.includes(saved.role)) markOtherParent(saved);
+                      if (newCaregiverColor) {
+                        void queryClient.invalidateQueries({
+                          queryKey: CARE_COLORS_QUERY_KEY,
+                        });
+                      }
+                      if (newCaregiverPhoto) {
+                        await setAvatar('other', newCaregiverPhoto, newCaregiverId);
+                      }
                       setNewCaregiverName('');
                       setNewCaregiverRole('rodzina');
+                      setNewCaregiverId(crypto.randomUUID());
+                      setNewCaregiverColor(null);
+                      setNewCaregiverPhoto(null);
                       setSelectedUserId('');
                       setUserSearch('');
                       setIsAddingCaregiver(false);
@@ -1085,24 +1472,29 @@ export default function PeoplePage() {
               >
                 {isEnglish ? 'Save caregiver' : 'Zapisz opiekuna'}
               </button>
-              <button
-                type='button'
-                className={styles.secondaryActionButton}
-                onClick={() => setIsAddingCaregiver(false)}
-              >
-                {isEnglish ? 'Cancel' : 'Anuluj'}
-              </button>
-            </div>
-          ) : (
-            <button
-              type='button'
-              className={styles.secondaryActionButton}
-              onClick={() => setIsAddingCaregiver(true)}
-            >
-              {isEnglish ? 'Add caregiver' : 'Dodaj opiekuna'}
-            </button>
+            </footer>
+            </section>
+            </div>,
+            document.body
           )}
-          {caregiverError && (
+          {isInvitingCaregiver && (
+            <InviteCaregiverDialog
+              linkedUserIds={caregivers
+                .map((caregiver) => caregiver.linkedUserId)
+                .filter((id): id is string => Boolean(id))}
+              onAddCaregiver={async (platformUser) => {
+                const saved = await saveCaregiver({
+                  subjectId: `caregiver:${crypto.randomUUID()}`,
+                  name: platformUser.displayName,
+                  role: 'rodzina',
+                  linkedUserId: platformUser.id,
+                });
+                if (PARENT_ROLES.includes(saved.role)) markOtherParent(saved);
+              }}
+              onClose={() => setIsInvitingCaregiver(false)}
+            />
+          )}
+          {!isAddingCaregiver && caregiverError && (
             <p className={styles.avatarError} role='alert'>{caregiverError}</p>
           )}
           {avatarError && (
@@ -1121,7 +1513,6 @@ export default function PeoplePage() {
                   .format('MMMM YYYY')}`}
             </span>
             <div
-              ref={setPreviewGrid}
               className={styles.careColorPreviewGrid}
               style={{ '--preview-columns': previewColumns } as CSSProperties}
             >
@@ -1146,134 +1537,6 @@ export default function PeoplePage() {
             </div>
           </div>
           </div>
-        </section>
-
-        <section className={`${styles.card} ${styles.fullRow}`}>
-          <div className={styles.cardHeader}>
-            <span className={styles.icon}>
-              <UsersRound size={20} aria-hidden />
-            </span>
-            <div>
-              <h2>{isEnglish ? 'Wards' : 'Podopieczni'}</h2>
-              <p>
-                {isEnglish
-                  ? 'A ward can be a child, an animal, a property, a senior, a patient or a movable item.'
-                  : 'Podopiecznym może być dziecko, zwierzę, nieruchomość, osoba starsza, pacjent lub ruchomość.'}
-              </p>
-            </div>
-          </div>
-
-          {wards.length > 0 ? (
-            <div className={peopleStyles.wardGrid}>
-              {wards.map((ward) => {
-                const Icon = WARD_KIND_ICONS[ward.kind] ?? Package;
-                const avatarSubject = ward.id
-                  ? wardAvatarSubject(ward.id)
-                  : undefined;
-                const avatar = avatarSubject
-                  ? getAvatar('other', avatarSubject)
-                  : null;
-                return (
-                  <article className={peopleStyles.wardCard} key={ward.id}>
-                    <span className={peopleStyles.wardAvatar}>
-                      {avatar ? (
-                        <img src={avatar} alt='' />
-                      ) : (
-                        <Icon size={30} aria-hidden />
-                      )}
-                    </span>
-                    <div className={peopleStyles.wardInfo}>
-                      <span className={peopleStyles.wardKind}>
-                        <Icon size={13} aria-hidden />
-                        {wardKindLabel(ward.kind)}
-                      </span>
-                      <strong>{ward.name}</strong>
-                      {ward.kind === 'child' &&
-                        wardAge(ward.birthDate) !== null && (
-                          <small>
-                            {formatAge(wardAge(ward.birthDate)!, isEnglish)}
-                          </small>
-                        )}
-                      {ward.note && <small>{ward.note}</small>}
-                    </div>
-                    <div className={peopleStyles.wardActions}>
-                      <label className={styles.avatarUploadButton}>
-                        <Camera size={15} aria-hidden />
-                        {isEnglish ? 'Photo' : 'Zdjęcie'}
-                        <input
-                          type='file'
-                          accept='image/*'
-                          onChange={(event) => {
-                            void handleAvatarUpload(
-                              'other',
-                              event.target.files?.[0],
-                              avatarSubject
-                            );
-                            event.target.value = '';
-                          }}
-                        />
-                      </label>
-                      <button
-                        type='button'
-                        className={peopleStyles.iconButton}
-                        aria-label={isEnglish ? 'Edit' : 'Edytuj'}
-                        title={isEnglish ? 'Edit' : 'Edytuj'}
-                        onClick={() =>
-                          setWardDraft({
-                            id: ward.id,
-                            name: ward.name,
-                            kind: ward.kind,
-                            note: ward.note ?? '',
-                            birthDate: ward.birthDate ?? '',
-                            birthDateInput: formatBirthDateInput(
-                              ward.birthDate ?? '',
-                              isEnglish
-                            ),
-                          })
-                        }
-                      >
-                        <Pencil size={15} aria-hidden />
-                      </button>
-                      <button
-                        type='button'
-                        className={peopleStyles.iconButton}
-                        aria-label={isEnglish ? 'Remove' : 'Usuń'}
-                        title={isEnglish ? 'Remove' : 'Usuń'}
-                        onClick={() => void removeWard(ward)}
-                      >
-                        <Trash2 size={15} aria-hidden />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            !wardDraft && (
-              <p className={peopleStyles.emptyWards}>
-                {isEnglish
-                  ? 'No wards yet.'
-                  : 'Nie dodano jeszcze żadnego podopiecznego.'}
-              </p>
-            )
-          )}
-
-          {wardDraft ? (
-            wardForm
-          ) : (
-            <button
-              type='button'
-              className={`${styles.secondaryActionButton} ${peopleStyles.addWardButton}`}
-              onClick={() => setWardDraft(EMPTY_WARD_DRAFT)}
-            >
-              {isEnglish ? 'Add ward' : 'Dodaj podopiecznego'}
-            </button>
-          )}
-          {wardError && (
-            <p className={styles.avatarError} role='alert'>
-              {wardError}
-            </p>
-          )}
         </section>
       </main>
     </PageContainer>

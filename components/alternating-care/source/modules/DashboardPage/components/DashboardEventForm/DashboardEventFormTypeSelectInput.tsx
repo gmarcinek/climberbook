@@ -18,8 +18,6 @@ const HIDDEN_TYPES = [
   CalendarEventType.Offset,
   CalendarEventType.Alternating,
   CalendarEventType.Todo,
-  // Expenses are separate entries now, added in the form's expense list.
-  CalendarEventType.Expense,
 ];
 
 export const DashboardEventFormTypeSelectInput = (

@@ -39,18 +39,25 @@
   padding: 0 1rem 2.5rem;
 }
 
+// Floats over the calendar so selecting days never shifts the grid.
 .calendarActionBar {
-  position: sticky;
-  z-index: 20;
-  top: 0;
+  position: absolute;
+  z-index: 35;
+  bottom: 40px;
+  left: 50%;
   display: flex;
+  max-width: calc(100% - 24px);
   min-height: 48px;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 5px 0;
-  background: rgba(245, 245, 245, 0.94);
+  border: 1px solid #dfe4e8;
+  border-radius: 12px;
+  padding: 6px 6px 6px 8px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 30px rgba(33, 52, 61, 0.18);
   backdrop-filter: blur(8px);
+  transform: translateX(-50%);
 }
 
 .calendarSelectionInfo {
@@ -245,7 +252,8 @@
   color: #26383f;
   font-size: 0.78rem;
   pointer-events: none;
-  transform: translateY(-100%);
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
 
   > strong {
     text-transform: capitalize;
@@ -380,10 +388,6 @@
   background: #f8fafb;
 }
 
-.mobileTabs {
-  display: none;
-}
-
 .columnAdjuster::after {
   position: absolute;
   top: 50%;
@@ -425,57 +429,9 @@
     overflow: visible;
   }
 
-  .mobileTabs {
-    position: sticky;
-    z-index: 25;
-    top: 0;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    margin: 0 0 16px;
-    border-bottom: 1px solid #dfe4e8;
-    background: #f3f4f6;
-
-    a {
-      display: grid;
-      place-items: center;
-      min-height: 44px;
-      border-bottom: 3px solid transparent;
-      color: #59636b;
-      font-size: 0.82rem;
-      font-weight: 600;
-      text-decoration: none;
-    }
-
-    &.withPlanToggle {
-      grid-template-columns: repeat(4, 1fr) 52px;
-    }
-  }
-
-  .activeTab {
-    border-bottom-color: #2d5465 !important;
-    color: #1e1916 !important;
-  }
-
-  .desktopOnly {
-    display: none;
-  }
-
-  .mobileTabs .planToggle {
-    display: grid;
-    place-items: center;
-    margin: 6px 8px 6px 0;
-    min-height: 32px;
-    border: 1px solid #d5dbe0;
-    border-bottom-width: 1px;
-    border-radius: 8px;
-    background: #fff;
-    color: #59636b;
-  }
-
-  .mobileTabs .planToggleActive {
-    border-color: #2d5465;
-    background: #2d5465;
-    color: #fff;
+  .calendarActionBar {
+    position: fixed;
+    bottom: calc(16px + env(safe-area-inset-bottom));
   }
 
   .careEditBar {
@@ -525,6 +481,56 @@
   .mobileCareView,
   .mobileAddView {
     padding-top: 4px;
+  }
+
+  .mobileCareHeader {
+    padding: 10px 4px 12px;
+
+    h1 {
+      margin: 0;
+      color: #1f3a44;
+      font-size: 1.35rem;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    p {
+      margin: 2px 0 0;
+      color: #6b7280;
+      font-size: 0.82rem;
+    }
+  }
+
+  .mobileCalendarBar {
+    position: sticky;
+    z-index: 25;
+    // -1px + matching padding hides the sub-pixel seam above the sticky bar.
+    top: -1px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 -0.5rem 8px;
+    border-bottom: 1px solid #dfe4e8;
+    padding: 7px 0.5rem 6px;
+    background: #fff;
+    box-shadow: 0 -2px 0 #fff;
+
+    > :first-child {
+      min-width: 0;
+      flex: 1;
+    }
+  }
+
+  .todayButton {
+    flex: none;
+    min-height: 34px;
+    border: 1px solid #d5dbe0;
+    border-radius: 8px;
+    padding: 0 12px;
+    background: #fff;
+    color: #2d5465;
+    font-size: 0.82rem;
+    font-weight: 700;
   }
 
   .columnAdjuster,
@@ -594,19 +600,5 @@
     &:hover {
       background: #008792;
     }
-  }
-
-  .mobileTabs {
-    border-bottom-color: var(--tp-line);
-    background: var(--tp-bg);
-
-    a {
-      color: var(--tp-muted);
-    }
-  }
-
-  .activeTab {
-    border-bottom-color: var(--tp-magenta) !important;
-    color: var(--tp-text) !important;
   }
 }

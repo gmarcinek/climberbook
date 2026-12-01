@@ -5,12 +5,12 @@ import { useAppContext } from '@app/AppContext';
 import { Select } from '@/components/climberbook/common/FormControls';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
-import { CalendarDays, Camera, Clock3, Plus, Trash2, X } from 'lucide-react';
+import { CalendarDays, Camera, Clock3, Paperclip, Plus, Trash2, X } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PhotoUploadDialog } from '@components/CarePhotos/PhotoUploadDialog';
 import { PhotoLightbox } from '@components/CarePhotos/PhotoLightbox';
-import { ExpenseListEditor } from '@components/Expenses/ExpenseListEditor';
+import { ExpenseListEditor, ProofViewer } from '@components/Expenses/ExpenseListEditor';
 import {
   CARE_PHOTOS_QUERY_KEY,
   carePhotoUrl,
@@ -137,6 +137,17 @@ export function EventEditorForm({
       dateMode: 'event' as const,
     }));
   const areExpensesReady = !photoGroupId || expensesQuery.isSuccess;
+  // The event shows its own photos and inherits the proofs of its expenses.
+  const ownPhotoIds = (photosQuery.data ?? []).map((photo) => photo.id);
+  const proofOwner = new Map<string, string>();
+  expenses.forEach((expense) =>
+    expense.photoIds.forEach((id) => {
+      if (!proofOwner.has(id)) proofOwner.set(id, expense.name);
+    }),
+  );
+  const inheritedProofIds = [...proofOwner.keys()].filter((id) => !ownPhotoIds.includes(id));
+  const [proofPreview, setProofPreview] = useState<number | null>(null);
+  const shownPhotoCount = photoCount + inheritedProofIds.length;
   const validateExpenses = () => {
     const error = validateExpenseDrafts(expenses, !isPolish);
     if (error) toast(error, { type: 'info' });
@@ -225,6 +236,7 @@ export function EventEditorForm({
                 onChange={setExpenseDrafts}
                 defaultDate={formStartDate}
                 hasEvent
+                eventPhotoIds={ownPhotoIds}
               />
             ) : (
               <p>{isPolish ? 'Wczytywanie wydatków…' : 'Loading expenses…'}</p>
@@ -237,7 +249,7 @@ export function EventEditorForm({
                 <h3>
                   <Camera size={18} aria-hidden />
                   {isPolish ? 'Zdjęcia z wydarzenia' : 'Event photos'}
-                  {photoCount > 0 && <small>{photoCount}</small>}
+                  {shownPhotoCount > 0 && <small>{shownPhotoCount}</small>}
                   <button
                     type="button"
                     className={styles.addPhotos}
@@ -248,7 +260,7 @@ export function EventEditorForm({
                     {isPolish ? 'Dodaj zdjęcia' : 'Add photos'}
                   </button>
                 </h3>
-                {photoCount > 0 && (
+                {shownPhotoCount > 0 && (
                 <div className={styles.eventPhotoGrid}>
                   {photosQuery.data?.map((photo, index) => (
                     <div key={photo.id}>
@@ -267,6 +279,15 @@ export function EventEditorForm({
                           loading="lazy"
                         />
                       </button>
+                      {proofOwner.has(photo.id) && (
+                        <span
+                          className={styles.eventPhotoProof}
+                          title={`${isPolish ? 'Dowód' : 'Proof'}: ${proofOwner.get(photo.id) ?? ''}`}
+                        >
+                          <Paperclip size={11} aria-hidden />
+                          {isPolish ? 'Dowód' : 'Proof'}
+                        </span>
+                      )}
                       <button
                         type="button"
                         className={styles.eventPhotoDelete}
@@ -279,10 +300,38 @@ export function EventEditorForm({
                       </button>
                     </div>
                   ))}
+                  {inheritedProofIds.map((photoId, index) => (
+                    <div key={photoId}>
+                      <button
+                        type="button"
+                        className={styles.eventPhotoOpen}
+                        onClick={() => setProofPreview(index)}
+                        aria-label={`${isPolish ? 'Dowód' : 'Proof'}: ${proofOwner.get(photoId) ?? ''}`}
+                      >
+                        <img src={carePhotoUrl(photoId)} alt="" loading="lazy" />
+                      </button>
+                      <span
+                        className={styles.eventPhotoProof}
+                        title={`${isPolish ? 'Dowód' : 'Proof'}: ${proofOwner.get(photoId) ?? ''}`}
+                      >
+                        <Paperclip size={11} aria-hidden />
+                        {isPolish ? 'Dowód' : 'Proof'}
+                      </span>
+                    </div>
+                  ))}
                 </div>
                 )}
               </section>
               ) : null}
+              {proofPreview !== null && inheritedProofIds[proofPreview] && (
+                <ProofViewer
+                  photoIds={inheritedProofIds}
+                  index={proofPreview}
+                  onIndexChange={setProofPreview}
+                  onClose={() => setProofPreview(null)}
+                  isEnglish={!isPolish}
+                />
+              )}
             </>
           }
           footerActions={
@@ -309,15 +358,20 @@ export function EventEditorForm({
               </button>
             </div>
           }
+          onPointModeSelected={() => {
+            setIsEndDateChosen(false);
+            setFormRange(formStartDate, formStartDate);
+          }}
           renderRangeFields={({
             isAllDay,
+            isPoint,
             startTime,
             endTime,
             setStartTime,
             setEndTime,
           }) => {
             const hasEndDate =
-              !isAllDay ||
+              (!isAllDay && !isPoint) ||
               isEndDateChosen ||
               formEndDate !== formStartDate;
             const renderRangeCard = (variant: 'start' | 'end') => {
@@ -544,8 +598,8 @@ export function EventEditorForm({
                   {!isAllDay && (
                     <div className={styles.selectedDaysTimes}>
                       {renderTimeSelect('start')}
-                      <span aria-hidden="true">–</span>
-                      {renderTimeSelect('end')}
+                      {!isPoint && <span aria-hidden="true">–</span>}
+                      {!isPoint && renderTimeSelect('end')}
                       <small>
                         {isPolish
                           ? 'te same godziny każdego dnia'
@@ -559,7 +613,7 @@ export function EventEditorForm({
             return (
               <div className={styles.eventDateTimeRange}>
                 {renderRangeCard('start')}
-                {renderRangeCard('end')}
+                {!isPoint && renderRangeCard('end')}
               </div>
             );
           }}
@@ -578,8 +632,8 @@ export function EventEditorForm({
           onUploaded={(count) =>
             toast(
               isPolish
-                ? `Dodano ${count} zdj. — opisz je i zatwierdź w poczekalni na osi czasu.`
-                : `${count} photo(s) added — describe and confirm them in the timeline waiting room.`,
+                ? `Dodano ${count} zdj. — opisz je i zatwierdź w „Do zatwierdzenia”.`
+                : `${count} photo(s) added — describe and confirm them in "To approve".`,
               { type: 'success' },
             )
           }

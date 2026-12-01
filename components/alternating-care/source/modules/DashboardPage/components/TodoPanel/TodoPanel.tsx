@@ -9,7 +9,7 @@ import {
 import { useAppContext } from '@app/AppContext';
 import { useQuery } from '@tanstack/react-query';
 import CalendarEventAvatar from '@components/Calendar/components/CalendarEventAvatar/CalendarEventAvatar';
-import { CheckCircle2, CheckSquare2, Clock, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CalendarPlus, CheckCircle2, CheckSquare2, Clock, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-toastify';
@@ -20,9 +20,11 @@ interface TodoPanelProps {
   onUpdated: () => void;
   onAdd: () => void;
   onEdit: (event: CalendarEvent) => void;
+  /** Opens the task in the event editor as a regular event. */
+  onConvert?: (event: CalendarEvent) => void;
 }
 
-export function TodoPanel({ events, onUpdated, onAdd, onEdit }: TodoPanelProps) {
+export function TodoPanel({ events, onUpdated, onAdd, onEdit, onConvert }: TodoPanelProps) {
   const { language } = useAppContext();
   const [updatingId, setUpdatingId] = useState<string>();
   const [selectedTodo, setSelectedTodo] = useState<CalendarEvent>();
@@ -232,6 +234,23 @@ export function TodoPanel({ events, onUpdated, onAdd, onEdit }: TodoPanelProps) 
                   <Pencil size={15} aria-hidden />
                   {language === 'pl' ? 'Edycja' : 'Edit'}
                 </button>
+                {onConvert && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onConvert(selectedTodo);
+                      setSelectedTodo(undefined);
+                    }}
+                    title={
+                      language === 'pl'
+                        ? 'Zamień zadanie w wydarzenie z czasem, miejscem i kosztami'
+                        : 'Turn the task into an event with time, place and costs'
+                    }
+                  >
+                    <CalendarPlus size={15} aria-hidden />
+                    {language === 'pl' ? 'Na wydarzenie' : 'To event'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={styles.deleteAction}

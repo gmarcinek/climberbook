@@ -39,6 +39,8 @@ interface CalendarGridProps {
   ) => Promise<CalendarEvent[] | void>;
   /** Called once the measured column count settles and the range is final. */
   onRangeSettled?: () => void;
+  /** Mobile: each increment scrolls the list back to the current month. */
+  todayRequest?: number;
 }
 
 const MONTHS_BEFORE = 6;
@@ -72,6 +74,7 @@ export const CalendarGrid = (props: CalendarGridProps) => {
     onMonthVisible,
     onRangeSettled,
     isEventsVisible,
+    todayRequest,
   } = props;
 
   const { startDate, endDate } = useAppSearchParams();
@@ -272,7 +275,7 @@ export const CalendarGrid = (props: CalendarGridProps) => {
         current !== null && Math.abs(current - margin) < 1 ? current : margin
       );
       const stickyHeader = Array.from(
-        scrollElement.querySelectorAll<HTMLElement>('nav')
+        scrollElement.querySelectorAll<HTMLElement>('nav, [data-sticky-header]')
       ).find((node) => getComputedStyle(node).position === 'sticky');
       setStickyOffset(stickyHeader?.offsetHeight ?? 0);
     };
@@ -352,6 +355,25 @@ export const CalendarGrid = (props: CalendarGridProps) => {
     startingDate,
     stickyOffset,
   ]);
+
+  useEffect(() => {
+    if (!todayRequest || !isMobileViewport) return;
+    const currentMonth = dayjs().startOf('month');
+    const index = mobileMonths.indexOf(currentMonth.format(dateFormat));
+    if (index >= 0) {
+      rowVirtualizer.scrollToIndex(index, { align: 'start' });
+      return;
+    }
+    // Current month outside the loaded list: restart the range from it.
+    const params = new URLSearchParams(window.location.search);
+    params.set('startDate', currentMonth.format(dateFormat));
+    params.set(
+      'endDate',
+      currentMonth.add(gridLength - 1, 'month').endOf('month').format(dateFormat)
+    );
+    router.replace(`${window.location.pathname}?${params.toString()}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todayRequest]);
 
   useEffect(() => {
     if (!isMobileViewport || !scrollElement) return;

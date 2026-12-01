@@ -103,3 +103,11 @@ databaseChangeLog:
       file: changelog/changes/051-move-expense-events-to-care-expenses.sql
   - include:
       file: changelog/changes/052-add-care-expense-wards.sql
+  - include:
+      file: changelog/changes/053-add-care-expense-kind.sql
+  - include:
+      file: changelog/changes/054-add-care-expense-series.sql
+  - include:
+      file: changelog/changes/055-add-care-expense-confirmed-at.sql
+  - include:
+      file: changelog/changes/056-add-care-expense-extra-photos.sql

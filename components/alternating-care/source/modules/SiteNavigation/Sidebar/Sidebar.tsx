@@ -1,110 +1,166 @@
+'use client';
+
 import { useAppContext } from '@app/AppContext';
-import { Stack } from '@components/Stack/Stack';
+import { useApprovals } from '@utils/careApprovals';
+import {
+  BarChart3,
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  CalendarSearch,
+  ClipboardCheck,
+  History,
+  House,
+  ListTodo,
+  type LucideIcon,
+  Settings,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
-import { siteNavigationI18n } from '../siteNavigation.i18n';
+import { useEffect, useState } from 'react';
 import { ThemeMenu } from '../NavigationBar/ThemeMenu';
+import { siteNavigationI18n } from '../siteNavigation.i18n';
+import styles from './Sidebar.module.scss';
 
 interface SidebarProps {
   isOpen: boolean;
   toggle: () => void;
 }
 
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  badge?: number;
+}
+
+// An item is active when its path matches and all of its query params are present.
+const isItemActive = (href: string, location: string) => {
+  const target = new URL(href, 'http://x');
+  const current = new URL(location, 'http://x');
+  if (target.pathname !== current.pathname) return false;
+  return [...target.searchParams].every(
+    ([key, value]) => current.searchParams.get(key) === value,
+  );
+};
+
 export const Sidebar = (props: SidebarProps) => {
   const { isOpen, toggle } = props;
   const { language } = useAppContext();
   const i18n = siteNavigationI18n[language];
+  const { count: approvalsCount } = useApprovals();
+  const [location, setLocation] = useState('');
+
+  useEffect(() => {
+    if (isOpen) setLocation(`${window.location.pathname}${window.location.search}`);
+  }, [isOpen]);
+
+  const groups: { title: string; items: NavItem[] }[] = [
+    {
+      title: i18n.groupCare,
+      items: [
+        { href: '/alternating-care', label: i18n.home, icon: House },
+        { href: '/alternating-care/plan', label: i18n.care, icon: CalendarSearch },
+        {
+          href: '/alternating-care/approvals',
+          label: i18n.approvals,
+          icon: ClipboardCheck,
+          badge: approvalsCount,
+        },
+      ],
+    },
+    {
+      title: i18n.groupPlans,
+      items: [
+        { href: '/alternating-care/day-plan?range=day', label: i18n.dayPlan, icon: CalendarDays },
+        { href: '/alternating-care/day-plan?range=week', label: i18n.weekPlan, icon: CalendarRange },
+        { href: '/alternating-care/day-plan?tab=lessons', label: i18n.lessonPlan, icon: BookOpen },
+        { href: '/alternating-care/tasks', label: i18n.tasks, icon: ListTodo },
+      ],
+    },
+    {
+      title: i18n.groupHistory,
+      items: [
+        { href: '/alternating-care/timeline', label: i18n.timeline, icon: History },
+        { href: '/alternating-care/timeline?tab=expenses', label: i18n.expenses, icon: Wallet },
+        { href: '/alternating-care/analytics', label: i18n.analytics, icon: BarChart3 },
+      ],
+    },
+    {
+      title: i18n.groupAccount,
+      items: [
+        { href: '/alternating-care/people', label: i18n.people, icon: Users },
+        { href: '/alternating-care/settings', label: i18n.settings, icon: Settings },
+      ],
+    },
+  ];
+  // Prefer the most specific match (e.g. "Wydatki" over "Oś czasu").
+  const activeHref = groups
+    .flatMap((group) => group.items)
+    .filter((item) => isItemActive(item.href, location))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+
   return (
-    <>
-      <div
-        className='sidebar-container fixed left-0 z-50 grid h-full w-full justify-center overflow-hidden bg-white pt-[120px]'
-        style={{
-          opacity: `${isOpen ? '1' : '0'}`,
-          top: ` ${isOpen ? '0' : '-100%'}`,
-          zIndex: 100,
-        }}
-      >
-        <button className='absolute right-0 p-5' onClick={toggle}>
-          {/* Close icon */}
-          <svg
-            xmlns='http://www.w3.org/2000/svg'
-            width='48'
-            height='48'
-            viewBox='0 0 24 24'
-          >
-            <path
-              fill='currentColor'
-              d='M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12L19 6.41Z'
-            />
-          </svg>
+    <div
+      className={`sidebar-container ${styles.sheet}`}
+      style={{
+        opacity: isOpen ? 1 : 0,
+        top: isOpen ? 0 : '-100%',
+        zIndex: 100,
+      }}
+      aria-hidden={!isOpen}
+    >
+      <header className={styles.header}>
+        <span className={styles.title}>{i18n.menu}</span>
+        <button
+          type='button'
+          className={styles.close}
+          onClick={toggle}
+          aria-label={i18n.close}
+          title={i18n.close}
+        >
+          <X size={22} aria-hidden />
         </button>
+      </header>
 
-        <ul className='sidebar-nav text-center text-xl leading-relaxed'>
-          <Stack>
-            <li>
-              <Link href='/alternating-care' onClick={toggle}>
-                <h2>{i18n.home}</h2>
-              </Link>
-            </li>
+      <nav className={styles.body} aria-label={i18n.menu}>
+        {groups.map((group) => (
+          <section key={group.title} className={styles.group}>
+            <h2 className={styles.groupTitle}>{group.title}</h2>
+            <ul className={styles.list}>
+              {group.items.map(({ href, label, icon: Icon, badge }) => {
+                const isActive = href === activeHref;
+                return (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      onClick={toggle}
+                      className={styles.item}
+                      data-active={isActive || undefined}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      <span className={styles.icon} aria-hidden>
+                        <Icon size={19} />
+                      </span>
+                      <span className={styles.label}>{label}</span>
+                      {!!badge && (
+                        <span className={styles.badge}>{badge > 99 ? '99+' : badge}</span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
 
-            <li>
-              <Link href='/alternating-care/plan' onClick={toggle}>
-                <h2>{i18n.care}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/day-plan?range=day' onClick={toggle}>
-                <h2>{i18n.dayPlan}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/day-plan?range=week' onClick={toggle}>
-                <h2>{i18n.weekPlan}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/day-plan?range=month' onClick={toggle}>
-                <h2>{i18n.monthPlan}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/day-plan?tab=lessons' onClick={toggle}>
-                <h2>{i18n.lessonPlan}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/tasks' onClick={toggle}>
-                <h2>{i18n.tasks}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/timeline' onClick={toggle}>
-                <h2>{i18n.timeline}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/people' onClick={toggle}>
-                <h2>{i18n.people}</h2>
-              </Link>
-            </li>
-
-            <li>
-              <Link href='/alternating-care/settings' onClick={toggle}>
-                <h2>{i18n.settings}</h2>
-              </Link>
-            </li>
-            <li className='flex justify-center pt-4'>
-              <ThemeMenu />
-            </li>
-          </Stack>
-        </ul>
-      </div>
-    </>
+        <div className={styles.footer}>
+          <span>{i18n.theme}</span>
+          <ThemeMenu />
+        </div>
+      </nav>
+    </div>
   );
 };

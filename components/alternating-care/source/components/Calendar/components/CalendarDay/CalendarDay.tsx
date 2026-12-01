@@ -27,9 +27,7 @@ const SingleEventIcon = ({ type }: { type: CalendarEventType }) => {
 };
 
 const eventCircleBackground = (events: CalendarEvent[]) => {
-  const colors = events
-    .slice(0, 4)
-    .map((event) => event.style?.background ?? '#fff');
+  const colors = events.map((event) => event.style?.background ?? '#fff');
   if (colors.length <= 1) return colors[0] ?? '#fff';
 
   const step = 100 / colors.length;
@@ -69,7 +67,11 @@ export default function CalendarDay(props: CalendarDayProps) {
   const filteredDayEvents = useMemo(() => {
     return (
       dayEvents?.filter(
-        (event) => event.type !== CalendarEventType.Alternating
+        (event) =>
+          !event.deleted &&
+          event.type !== CalendarEventType.Alternating &&
+          event.type !== CalendarEventType.Offset &&
+          event.type !== CalendarEventType.Todo
       ) ?? []
     );
   }, [dayEvents]);

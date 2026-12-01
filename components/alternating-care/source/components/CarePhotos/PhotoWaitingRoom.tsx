@@ -284,7 +284,7 @@ export const PhotoWaitingRoom = ({
     return showEmpty ? (
       <section className={styles.waitingEmpty}>
         <Inbox size={30} aria-hidden />
-        <strong>{isEnglish ? 'The waiting room is empty' : 'Poczekalnia jest pusta'}</strong>
+        <strong>{isEnglish ? 'No photos to describe' : 'Brak zdjęć do opisania'}</strong>
         <span>
           {isEnglish
             ? 'Uploaded photos wait here until you describe and confirm them.'
@@ -359,7 +359,7 @@ export const PhotoWaitingRoom = ({
         </span>
         <div>
           <h2 id='photo-waiting-room'>
-            {isEnglish ? 'Photo waiting room' : 'Poczekalnia zdjęć'}{' '}
+            {isEnglish ? 'Photos to describe' : 'Zdjęcia do opisania'}{' '}
             <span className={styles.count}>{pending.length}</span>
           </h2>
           <p>

@@ -236,6 +236,13 @@
   .lessonControls {
     justify-content: space-between;
   }
+
+  // The picker sits at the left edge on phones: open the list to the right.
+  .childPickerList {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 28px);
+  }
 }
 
 @media (max-width: 520px) {
