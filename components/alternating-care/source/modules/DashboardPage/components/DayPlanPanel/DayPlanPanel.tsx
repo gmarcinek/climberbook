@@ -35,7 +35,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { colorBlueGreen700, getTextColor } from '@utils/color';
+import { colorBlueGreen700, darkenColor, getTextColor } from '@utils/color';
 import { getEventTypeIcon } from '@utils/eventTypeIcons';
 import { useCaregivers, useCaregiverColors } from '@utils/useCaregiverColors';
 import { otherParentSubjectId, useOtherParent } from '@utils/useOtherParent';
@@ -55,6 +55,7 @@ import {
   listCareExpenses,
 } from '@utils/careExpenses';
 import { ExpenseDialog } from '@components/Expenses/ExpenseDialog';
+import { FittedEventBody } from './FittedEventBody';
 import { getEventTypeColor } from '../DashboardEventForm/eventTypeColors';
 import { useQuery } from '@tanstack/react-query';
 import classNames from 'classnames';
@@ -360,16 +361,6 @@ type AllDayLaneCell = {
   isStart: boolean;
   isEnd: boolean;
 } | null;
-
-// Darker shade of a hex colour, used for custody tile borders.
-function darkenColor(color: string, amount = 0.28) {
-  const hex = color.replace('#', '');
-  if (!/^[0-9a-f]{6}$/i.test(hex)) return color;
-  const value = parseInt(hex, 16);
-  const channel = (shift: number) =>
-    Math.round(((value >> shift) & 255) * (1 - amount));
-  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
-}
 
 export function DayPlanPanel({
   events: calendarEvents,
@@ -683,6 +674,7 @@ export function DayPlanPanel({
             } as CSSProperties);
       return {
         subject,
+        previous,
         upcoming,
         isStart,
         isEnd,
@@ -715,6 +707,7 @@ export function DayPlanPanel({
         ).map((ward) => {
           const {
             subject,
+            previous,
             upcoming,
             isStart,
             isEnd,
@@ -747,6 +740,15 @@ export function DayPlanPanel({
                 !options?.ghost,
             })}
             style={cellStyle}
+            data-mine={
+              (!options?.ghost && subject?.startsWith('self:')) || undefined
+            }
+            data-prev-mine={
+              (splitHandover &&
+                !options?.ghost &&
+                previous?.startsWith('self:')) ||
+              undefined
+            }
             title={`${ward ? `${ward.name} · ` : ''}${caregiverName}`}
           >
             {options?.splitLabels && splitHandover && !options?.ghost && (
@@ -1087,6 +1089,21 @@ export function DayPlanPanel({
     setDraftEndTime(undefined);
     onDatesChange([]);
   };
+  const closeEventFormRef = useRef(closeEventForm);
+  closeEventFormRef.current = closeEventForm;
+
+  // Escape closes the modal editor, unless a dialog opened from it (e.g. an
+  // expense) is on top and should close first.
+  useEffect(() => {
+    if (!isEventFormVisible || !modalEventEditor) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      closeEventFormRef.current();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isEventFormVisible, modalEventEditor]);
 
   const openTimedEventForm = (date: string, startTime: number) => {
     setEditingEvent(undefined);
@@ -1392,16 +1409,19 @@ export function DayPlanPanel({
           {icon}
           <strong className={styles.eventMetaTime}>{time}</strong>
         </div>
-        <div className={styles.timelineEventBody}>
-          <h3>{title}</h3>
-          {event.description && <p>{event.description}</p>}
+        <FittedEventBody
+          className={styles.timelineEventBody}
+          title={title}
+          description={event.description}
+          maxTitleLines={event.endTime === undefined ? 2 : 3}
+        >
           {expenseTotals.get(event.groupId) && (
             <span className={styles.eventExpensesBadge}>
               <Wallet size={12} aria-hidden />
               {expenseTotals.get(event.groupId)}
             </span>
           )}
-        </div>
+        </FittedEventBody>
       </button>
     );
   };
@@ -1552,7 +1572,10 @@ export function DayPlanPanel({
           start: top,
           end:
             top +
-            Math.max(64, timelinePosition(end) - timelinePosition(start) - 4),
+            Math.max(
+              end - start < 30 ? 64 : 92,
+              timelinePosition(end) - timelinePosition(start) - 4,
+            ),
         };
       }),
     );
@@ -1625,9 +1648,14 @@ export function DayPlanPanel({
             };
             // Phones: vertical hour labels live in a narrow gutter inside the column.
             const axisWidth = !showLabels ? '0px' : isMobile ? '18px' : '64px';
-            const eventHeight = Math.max(64, eventBottom - eventTop - 4);
             const eventDuration = end - start;
-            const compact = eventDuration < 30 || eventHeight < 92;
+            // Decided by duration only: slot heights vary, so the same event
+            // starting at 11:50 vs 12:00 would otherwise switch layouts.
+            const compact = eventDuration < 30;
+            const eventHeight = Math.max(
+              compact ? 64 : 92,
+              eventBottom - eventTop - 4,
+            );
             return (
               <div
                 key={event.id}

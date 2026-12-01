@@ -7,8 +7,31 @@ import { PlatformAccountMenu } from '@/components/platform/PlatformAccountMenu';
 import { siteNavigationI18n } from '../siteNavigation.i18n';
 import { ApprovalsBell } from './ApprovalsBell';
 import { Logo } from './Logo';
+import { NavMenu, type NavMenuItem } from './NavMenu';
 import { ThemeMenu } from './ThemeMenu';
-import { Menu, Settings } from 'lucide-react';
+import {
+  BarChart3,
+  BookOpen,
+  Calendar,
+  CalendarArrowUp,
+  CalendarCheck,
+  CalendarDays,
+  CalendarRange,
+  CalendarSearch,
+  HandCoins,
+  HeartHandshake,
+  History,
+  House,
+  ListTodo,
+  type LucideIcon,
+  Menu,
+  PieChart,
+  Receipt,
+  Repeat,
+  Settings,
+  Users,
+  Wallet,
+} from 'lucide-react';
 
 interface NavbarProps {
   toggle: () => void;
@@ -19,6 +42,67 @@ export const NavigationBar = (props: NavbarProps) => {
   void props;
   const { language } = useAppContext();
   const i18n = siteNavigationI18n[language];
+  const menus: { label: string; icon: LucideIcon; items: NavMenuItem[] }[] = [
+    {
+      label: i18n.care,
+      icon: HeartHandshake,
+      items: [
+        { href: '/alternating-care/plan', label: i18n.carePlanning, icon: CalendarSearch },
+        { href: '/alternating-care/planned-care', label: i18n.plannedCare, icon: CalendarCheck },
+      ],
+    },
+    {
+      label: i18n.plan,
+      icon: CalendarDays,
+      items: [
+        { href: '/alternating-care/day-plan?range=day', label: i18n.dayPlan, icon: CalendarDays },
+        { href: '/alternating-care/day-plan?range=next7', label: i18n.next7Plan, icon: CalendarArrowUp },
+        { href: '/alternating-care/day-plan?range=week', label: i18n.weekPlan, icon: CalendarRange },
+        { href: '/alternating-care/day-plan?range=month', label: i18n.monthPlan, icon: Calendar },
+        {
+          href: '/alternating-care/day-plan?tab=lessons',
+          label: i18n.lessonPlans,
+          icon: BookOpen,
+          separatorBefore: true,
+        },
+      ],
+    },
+    {
+      label: i18n.timeline,
+      icon: History,
+      items: [
+        { href: '/alternating-care/timeline', label: i18n.eventHistory, icon: History },
+        { href: '/alternating-care/analytics', label: i18n.careAnalysis, icon: BarChart3 },
+      ],
+    },
+    {
+      label: i18n.expenses,
+      icon: Wallet,
+      items: [
+        {
+          href: '/alternating-care/expenses?view=months&filter=alimony',
+          label: i18n.alimony,
+          icon: HandCoins,
+        },
+        {
+          href: '/alternating-care/expenses?view=months&filter=all',
+          label: i18n.expenseHistory,
+          icon: Receipt,
+        },
+        {
+          href: '/alternating-care/expenses?view=recurring',
+          label: i18n.recurringExpenses,
+          icon: Repeat,
+        },
+        {
+          href: '/alternating-care/analytics?tab=expenses',
+          label: i18n.expenseAnalysis,
+          icon: PieChart,
+        },
+      ],
+    },
+  ];
+  const linkClass = 'flex items-center gap-1';
 
   return (
     <div
@@ -38,34 +122,28 @@ export const NavigationBar = (props: NavbarProps) => {
               <Menu size={22} aria-hidden />
             </button>
             <Logo />
-            <ul className='hidden gap-x-6 border-l border-slate-300 pl-8 lg:flex'>
-              <Link href='/alternating-care'>
-                <span>{i18n.home}</span>
-              </Link>
-
-              <Link href='/alternating-care/plan'>
-                <span>{i18n.planning}</span>
-              </Link>
-
-              <Link href='/alternating-care/day-plan'>
-                <span>{i18n.overview}</span>
-              </Link>
-
-              <Link href='/alternating-care/tasks'>
-                <span>{i18n.tasks}</span>
-              </Link>
-
-              <Link href='/alternating-care/timeline'>
-                <span>{i18n.history}</span>
-              </Link>
-
-              <Link href='/alternating-care/analytics'>
-                <span>{i18n.analytics}</span>
-              </Link>
-
-              <Link href='/alternating-care/people'>
-                <span>{i18n.people}</span>
-              </Link>
+            <ul className='hidden items-center gap-x-6 border-l border-slate-300 pl-8 lg:flex'>
+              <li>
+                <Link href='/alternating-care' className={linkClass}>
+                  <House size={16} aria-hidden className='opacity-70' />
+                  <span>{i18n.home}</span>
+                </Link>
+              </li>
+              {menus.map((menu) => (
+                <NavMenu key={menu.label} label={menu.label} icon={menu.icon} items={menu.items} />
+              ))}
+              <li>
+                <Link href='/alternating-care/tasks' className={linkClass}>
+                  <ListTodo size={16} aria-hidden className='opacity-70' />
+                  <span>{i18n.tasks}</span>
+                </Link>
+              </li>
+              <li>
+                <Link href='/alternating-care/people' className={linkClass}>
+                  <Users size={16} aria-hidden className='opacity-70' />
+                  <span>{i18n.people}</span>
+                </Link>
+              </li>
             </ul>
           </div>
           <div className='flex items-center gap-2'>

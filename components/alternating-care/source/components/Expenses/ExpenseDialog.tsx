@@ -248,7 +248,20 @@ export const ExpenseDialog = ({
       : isEnglish
         ? `"${plan.name}" hasn't started yet. Delete the whole plan?`
         : `„${plan.name}” jeszcze się nie zaczął. Usunąć cały plan?`;
-    if (!window.confirm(question)) return;
+    // Ending a plan is irreversible: the user retypes a one-off code to confirm.
+    const code = crypto.randomUUID().slice(0, 8);
+    const typed = window.prompt(
+      `${question}\n\n${
+        isEnglish ? 'To confirm, type the code:' : 'Aby potwierdzić, przepisz kod:'
+      } ${code}`,
+    );
+    if (typed === null) return;
+    if (typed.trim() !== code) {
+      toast(isEnglish ? 'Wrong code, the plan was kept.' : 'Błędny kod, plan pozostał bez zmian.', {
+        type: 'info',
+      });
+      return;
+    }
     const { id, skippedMonths: _skipped, createdAt: _created, updatedAt: _updated, ...input } = plan;
     setIsBusy(true);
     void (endMonth ? updateCareExpenseSeries(id, { ...input, endMonth }) : deleteCareExpenseSeries(id))
@@ -625,7 +638,7 @@ export const ExpenseDialog = ({
               isEnglish={isEnglish}
               onChange={(date) => setDraft({ ...draft, date })}
             />
-            <label className={`${styles.field} ${styles.timeField}`}>
+            <label className={`${styles.field} ${styles.countField}`}>
               <span>{isEnglish ? 'Payments' : 'Ile razy'}</span>
               <input
                 type='number'
@@ -635,6 +648,29 @@ export const ExpenseDialog = ({
                 value={count}
                 placeholder={isEnglish ? 'no end' : 'bez końca'}
                 onChange={(event) => setCount(event.target.value)}
+              />
+            </label>
+            {/* The same limit as an end month; both fields stay in sync. */}
+            <label className={`${styles.field} ${styles.monthField}`}>
+              <span>{isEnglish ? 'Until month' : 'Do miesiąca'}</span>
+              <input
+                type='month'
+                min={draft.date ? draft.date.slice(0, 7) : undefined}
+                value={
+                  draft.date && parsedCount && !countError
+                    ? dayjs(draft.date).add(parsedCount - 1, 'month').format('YYYY-MM')
+                    : ''
+                }
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (!value || !draft.date) {
+                    setCount('');
+                    return;
+                  }
+                  const months =
+                    dayjs(`${value}-01`).diff(dayjs(draft.date).startOf('month'), 'month') + 1;
+                  setCount(String(Math.min(MAX_SERIES_COUNT, Math.max(1, months))));
+                }}
               />
             </label>
             <small className={styles.pointEventHint}>{planHint}</small>

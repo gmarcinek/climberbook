@@ -426,6 +426,15 @@
       background: var(--cell-fill, transparent);
     }
 
+    &[data-mine]::before {
+      background-image: url(../../../../assets/pas02.png);
+    }
+
+    // The cell itself stays clear so the notch cut-out shows no stripes.
+    &[data-mine] {
+      background-image: none !important;
+    }
+
     // Block start: a ">" notch cut into the left edge (flag style).
     &.custodyStart::before {
       clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 8px 50%);
@@ -528,6 +537,11 @@
       left: calc(var(--split-pos, 50%) + 30px);
       background: var(--next-fill, transparent);
       clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 8px 50%);
+    }
+
+    &[data-prev-mine]::before,
+    &[data-mine]::after {
+      background-image: url(../../../../assets/pas02.png);
     }
   }
 
@@ -710,6 +724,12 @@
   visibility: hidden;
 }
 
+// Same stripes as the user's own days on the calendar (tiles without the
+// shaped ::before fill paint the cell itself).
+.dayCustodyCell[data-mine]:not(.custodySplitDay) {
+  background-image: url(../../../../assets/pas02.png) !important;
+}
+
 .dayCustodyCell {
   display: flex;
   min-height: 17px;
@@ -884,6 +904,14 @@
     min-width: 0;
     flex: 0 1 auto;
   }
+}
+
+// A block ending on this day (or at the end of the rendered range) has no
+// following tile to spill into: the name ends with an ellipsis inside the day.
+.weekStickyTop .dayCustodyCell.custodyEnd:not(.custodySplitDay) .custodyCaregiver,
+.weekStickyTop .dayCustodyCell.custodyRowEnd:not(.custodySplitDay) .custodyCaregiver {
+  min-width: 0;
+  flex: 0 1 auto;
 }
 
 // Custody strip of the week in the month view headers: a cell per day.
@@ -2352,33 +2380,38 @@
 
 .timelineEventBody {
   display: grid;
+  flex: 1 1 auto;
+  grid-auto-rows: max-content;
+  align-content: start;
   gap: 2px;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  // Line clamps are set per tile by FittedEventBody to whole lines that fit.
   padding: 2px 8px 8px;
 
   h3 {
+    display: -webkit-box;
     margin: 0;
     overflow: hidden;
     color: #263a45;
     font-size: 1rem;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
 
   p {
-    margin: 0;
-    color: #52616c;
+    display: -webkit-box;
+    margin: 2px 0 0;
+    overflow: hidden;
+    color: #7a8792;
     font-size: 0.82rem;
     line-height: 1.2;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
   }
-}
-
-.mediumTimeScaleEvent .timelineEventBody p {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
 }
 
 .compactTimelineEventPreview {

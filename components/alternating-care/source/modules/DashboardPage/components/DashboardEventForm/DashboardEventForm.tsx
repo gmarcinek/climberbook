@@ -20,6 +20,7 @@ import {
   useState,
 } from 'react';
 import { BsTags } from 'react-icons/bs';
+import { CalendarDays, CircleDot, Clock3 } from 'lucide-react';
 import {
   MdOutlineNotes,
   MdOutlineSchedule,
@@ -446,7 +447,8 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                           setIsPoint(false);
                         }}
                       />
-                      {language === 'pl' ? 'Całodniowe' : 'All day'}
+                      <CalendarDays size={20} aria-hidden />
+                      <span>{language === 'pl' ? 'Całodniowe' : 'All day'}</span>
                     </label>
                     <label>
                       <input
@@ -458,7 +460,8 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                           setIsPoint(false);
                         }}
                       />
-                      {language === 'pl' ? 'Godzinowe' : 'Timed'}
+                      <Clock3 size={20} aria-hidden />
+                      <span>{language === 'pl' ? 'Godzinowe' : 'Timed'}</span>
                     </label>
                     <label>
                       <input
@@ -471,7 +474,8 @@ export const DashboardEventForm = (props: DashboardEventFormProps) => {
                           onPointModeSelected?.();
                         }}
                       />
-                      {language === 'pl' ? 'Punktowe' : 'Point in time'}
+                      <CircleDot size={20} aria-hidden />
+                      <span>{language === 'pl' ? 'Punktowe' : 'Point in time'}</span>
                     </label>
                   </div>
                     {renderRangeFields ? (

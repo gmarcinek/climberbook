@@ -89,18 +89,12 @@
   background: #f3f4f6;
 }
 
-.stickyBar {
-  display: grid;
-  padding: 8px 0;
-  background: #f3f4f6;
-}
-
 .searchBox {
   display: flex;
+  min-width: 0;
+  flex: 1;
   align-items: center;
-  width: 100%;
   gap: 8px;
-  margin: 0 auto;
   border: 1px solid #d7e0e5;
   border-radius: 999px;
   padding: 0 14px;
@@ -118,6 +112,11 @@
     font: inherit;
     font-size: 0.86rem;
     outline: none;
+
+    &::placeholder {
+      color: #9aa3ab;
+      opacity: 1;
+    }
 
     // The wrapper shows focus; skip the global theme ring on the inner input.
     &:focus {
@@ -153,13 +152,12 @@
   margin-left: auto;
 }
 
-// Tabs on the left, the "Dodaj" menu on the right; only the tabs scroll
-// horizontally so the menu panel is never clipped.
+// The "Dodaj" menu, on the right.
 .tabsRow {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid #dfe6ea;
+  padding: 8px 0;
 }
 
 .tabs {
@@ -282,8 +280,8 @@
 
   &::before {
     position: absolute;
-    top: 0;
-    bottom: 0;
+    top: var(--axis-start, 0px);
+    bottom: var(--axis-end, 0px);
     left: 50%;
     width: 2px;
     background: #d4dde2;
@@ -293,6 +291,35 @@
 
   > li {
     position: relative;
+  }
+
+  // Diagonal stripes behind the upcoming part, from the top down to the "Now"
+  // line (--now-offset is measured in the page), fading out radially.
+  > .upcomingBackdrop {
+    position: absolute;
+    top: -60px;
+    right: -24px;
+    left: -24px;
+    height: calc(var(--now-offset, 0px) + 60px);
+    background: repeating-linear-gradient(
+      135deg,
+      rgba(45, 84, 101, 0.09) 0 6px,
+      transparent 6px 14px
+    );
+    pointer-events: none;
+    mask-image: radial-gradient(ellipse 42% 85% at 50% 100%, #000 35%, transparent 100%);
+
+    // Soft shadow rising from the "Now" line: the upcoming plan reads as a
+    // plane sitting slightly below the past.
+    &::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 28px;
+      background: linear-gradient(to top, rgba(25, 39, 46, 0.05), transparent);
+      content: '';
+    }
   }
 }
 
@@ -325,7 +352,7 @@
     right: 0;
     left: 0;
     height: 1px;
-    background: #e24b4b;
+    background: linear-gradient(90deg, transparent, #e24b4b 30%, #e24b4b 70%, transparent);
     content: '';
     transform: translateY(-50%);
   }
@@ -426,9 +453,17 @@
   background: var(--block-color);
   color: var(--block-text);
   text-align: right;
+  // Caregiver colour, a little darker.
+  border: 1px solid color-mix(in srgb, var(--block-color) 80%, #000);
 
   small {
     opacity: 0.85;
+  }
+
+  // Same stripes as the user's own days on the calendar.
+  &[data-mine] {
+    background-image: url(../../assets/pas02.png);
+    background-repeat: repeat;
   }
 }
 
@@ -718,6 +753,24 @@
     margin: 0 -8px;
     width: calc(100% + 16px);
     padding: 4px 0 28px;
+    gap: 10px;
+
+    // The shared settings header adds its own 20px below on mobile.
+    > header:first-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .page > header,
+  .tabsRow {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  // Upcoming entries are already faded; dashes look noisy on small screens.
+  .upcomingBlock .careBlock,
+  .upcomingBlock .eventBlock {
+    border-style: solid;
   }
 
   .header {
@@ -738,35 +791,24 @@
     grid-template-columns: 22px minmax(0, 1fr) 22px;
   }
 
-  // Two axes on phones: events on the left one, care on the right one.
+  // Two axes on phones: events on the left one, care on the right one; the
+  // blocks themselves make the sides clear, so no legend.
   .legend {
-    display: flex;
-    justify-content: space-between;
-    padding: 0 4px;
-
-    span:first-child {
-      order: 2;
-    }
-
-    span:last-child {
-      order: 1;
-    }
-
-    &::after {
-      display: none;
-    }
+    display: none;
   }
 
   .axis::before {
+    top: var(--event-axis-start, 0px);
+    bottom: var(--event-axis-end, 0px);
     left: 11px;
     transform: none;
   }
 
   .axis::after {
     position: absolute;
-    top: 0;
+    top: var(--care-axis-start, 0px);
     right: 11px;
-    bottom: 0;
+    bottom: var(--care-axis-end, 0px);
     width: 2px;
     background: var(--tp-plan-line, #d4dde2);
     content: '';
@@ -862,7 +904,6 @@
 
   .stickyHeader,
   .tabs,
-  .stickyBar,
   .upcomingRow span,
   .monthRow span {
     background: var(--tp-bg);
@@ -898,5 +939,19 @@
     small {
       color: var(--tp-muted);
     }
+  }
+}
+
+.leadShort {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .leadLong {
+    display: none;
+  }
+
+  .leadShort {
+    display: inline;
   }
 }

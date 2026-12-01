@@ -66,7 +66,7 @@ const apps = [
 
 const quickAdd = [
   { href: "/alternating-care/timeline?add=event", label: "Wydarzenie", icon: CalendarPlus },
-  { href: "/alternating-care/timeline?add=expense", label: "Wydatek", icon: Wallet },
+  { href: "/alternating-care/expenses?add=expense", label: "Wydatek", icon: Wallet },
   { href: "/alternating-care/timeline?add=photos", label: "Zdjęcia", icon: ImagePlus },
 ] as const;
 

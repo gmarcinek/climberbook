@@ -5,17 +5,23 @@ import { useApprovals } from '@utils/careApprovals';
 import {
   BarChart3,
   BookOpen,
+  Calendar,
+  CalendarArrowUp,
+  CalendarCheck,
   CalendarDays,
   CalendarRange,
   CalendarSearch,
   ClipboardCheck,
+  HandCoins,
   History,
   House,
   ListTodo,
   type LucideIcon,
+  PieChart,
+  Receipt,
+  Repeat,
   Settings,
   Users,
-  Wallet,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -59,10 +65,11 @@ export const Sidebar = (props: SidebarProps) => {
 
   const groups: { title: string; items: NavItem[] }[] = [
     {
-      title: i18n.groupCare,
+      title: i18n.care,
       items: [
         { href: '/alternating-care', label: i18n.home, icon: House },
-        { href: '/alternating-care/plan', label: i18n.care, icon: CalendarSearch },
+        { href: '/alternating-care/plan', label: i18n.carePlanning, icon: CalendarSearch },
+        { href: '/alternating-care/planned-care', label: i18n.plannedCare, icon: CalendarCheck },
         {
           href: '/alternating-care/approvals',
           label: i18n.approvals,
@@ -72,20 +79,38 @@ export const Sidebar = (props: SidebarProps) => {
       ],
     },
     {
-      title: i18n.groupPlans,
+      title: i18n.plan,
       items: [
         { href: '/alternating-care/day-plan?range=day', label: i18n.dayPlan, icon: CalendarDays },
+        { href: '/alternating-care/day-plan?range=next7', label: i18n.next7Plan, icon: CalendarArrowUp },
         { href: '/alternating-care/day-plan?range=week', label: i18n.weekPlan, icon: CalendarRange },
-        { href: '/alternating-care/day-plan?tab=lessons', label: i18n.lessonPlan, icon: BookOpen },
+        { href: '/alternating-care/day-plan?range=month', label: i18n.monthPlan, icon: Calendar },
+        { href: '/alternating-care/day-plan?tab=lessons', label: i18n.lessonPlans, icon: BookOpen },
         { href: '/alternating-care/tasks', label: i18n.tasks, icon: ListTodo },
       ],
     },
     {
-      title: i18n.groupHistory,
+      title: i18n.timeline,
       items: [
-        { href: '/alternating-care/timeline', label: i18n.timeline, icon: History },
-        { href: '/alternating-care/timeline?tab=expenses', label: i18n.expenses, icon: Wallet },
-        { href: '/alternating-care/analytics', label: i18n.analytics, icon: BarChart3 },
+        { href: '/alternating-care/timeline', label: i18n.eventHistory, icon: History },
+        { href: '/alternating-care/analytics', label: i18n.careAnalysis, icon: BarChart3 },
+      ],
+    },
+    {
+      title: i18n.expenses,
+      items: [
+        {
+          href: '/alternating-care/expenses?view=months&filter=alimony',
+          label: i18n.alimony,
+          icon: HandCoins,
+        },
+        {
+          href: '/alternating-care/expenses?view=months&filter=all',
+          label: i18n.expenseHistory,
+          icon: Receipt,
+        },
+        { href: '/alternating-care/expenses?view=recurring', label: i18n.recurringExpenses, icon: Repeat },
+        { href: '/alternating-care/analytics?tab=expenses', label: i18n.expenseAnalysis, icon: PieChart },
       ],
     },
     {

@@ -216,6 +216,20 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px;
+
+  // Fields never shrink below their unbreakable content (switch buttons,
+  // date card text), so the line wraps instead of letting them overlap.
+  > .field {
+    min-width: min-content;
+  }
+
+  // Phones: every field of a line on its own full-width row.
+  @media (max-width: 767px) {
+    > * {
+      flex: 1 1 100% !important;
+      max-width: 100%;
+    }
+  }
 }
 
 // Read-only entries keep the layout; a disabled fieldset locks every control.
@@ -244,7 +258,7 @@
   gap: 4px;
 
   > span {
-    color: #7b8790;
+    color: #4f5d66;
     font-size: 0.68rem;
     font-weight: 750;
     letter-spacing: 0.05em;
@@ -269,12 +283,42 @@
     resize: vertical;
   }
 
+  // Same look as the custom ward picker: no native arrow, a chevron on the right.
+  select {
+    appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23263d45' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 10px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+    cursor: pointer;
+  }
+
   input:focus,
   select:focus,
   textarea:focus {
     border-color: #2d6f8d;
     box-shadow: 0 0 0 3px rgba(45, 111, 141, 0.15);
     outline: none;
+  }
+
+  // Phones: larger, finger-friendly controls (16px also stops iOS zooming in).
+  @media (max-width: 767px) {
+    > span {
+      font-size: 0.74rem;
+    }
+
+    input,
+    select,
+    textarea {
+      min-height: 44px;
+      padding: 8px 10px;
+      font-size: 1rem;
+    }
+
+    select {
+      padding-right: 32px;
+    }
   }
 }
 
@@ -302,6 +346,11 @@
   flex: 0 1 100px;
 }
 
+// Wide enough for the "no end" placeholder.
+.countField {
+  flex: 1 1 140px;
+}
+
 // Native month inputs need ~150px; a fixed basis lets the line wrap instead of overlap.
 .monthField {
   flex: 0 0 150px;
@@ -323,6 +372,7 @@
   background: #fff;
 
   button {
+    flex: 1 1 0;
     min-height: 38px;
     border: 0;
     border-right: 1px solid #e4e9ee;
@@ -372,6 +422,12 @@
   font: inherit;
   font-size: 0.86rem;
   text-align: left;
+
+  @media (max-width: 767px) {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 1rem;
+  }
 
   > span {
     overflow: hidden;
@@ -476,9 +532,30 @@
 
   > strong {
     color: #263d45;
-    font-size: 1.35rem;
+    font-size: 1.85rem;
     font-weight: 800;
+    letter-spacing: -0.02em;
     line-height: 1;
+  }
+
+  // Phones: a roomier card that reads like the planner's date cards.
+  @media (max-width: 767px) {
+    min-height: 50px;
+    gap: 10px;
+    padding: 4px 10px;
+
+    > strong {
+      font-size: 2.2rem;
+      line-height: 0.95;
+    }
+
+    .dateCardText {
+      font-size: 0.95rem;
+
+      small {
+        font-size: 0.78rem;
+      }
+    }
   }
 
   input[type='date'] {
@@ -511,7 +588,9 @@
 
 .dateCardIcon {
   flex: none;
-  margin-left: 2px;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
   color: #2d6f8d;
 }
 

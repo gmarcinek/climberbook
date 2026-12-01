@@ -173,28 +173,70 @@
   }
 }
 
+// Three icon tiles (all day / timed / point); the radio inputs stay for
+// keyboard and screen readers but are visually hidden.
 .timeMode {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
   margin-bottom: 12px;
 
   label {
-    display: inline-flex;
+    position: relative;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
-    color: #3f4a52;
-    font-size: 0.95rem;
-    font-weight: 600;
+    justify-content: center;
+    gap: 6px;
+    min-height: 70px;
+    border: 1px solid #dde4e9;
+    border-radius: 12px;
+    padding: 10px 6px;
+    background: #fff;
+    color: #4a5862;
+    font-size: 0.82rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-align: center;
     cursor: pointer;
+    transition:
+      border-color 0.15s ease,
+      background-color 0.15s ease,
+      color 0.15s ease;
+
+    svg {
+      flex: none;
+      color: #7b8891;
+    }
+
+    &:hover {
+      border-color: #b9c6cf;
+      background: #f6f9fa;
+    }
+
+    &:has(input:checked) {
+      border-color: #2d6f8d;
+      background: color-mix(in srgb, #2d6f8d 9%, #fff);
+      color: #1f4f64;
+      box-shadow: 0 0 0 1px #2d6f8d inset;
+
+      svg {
+        color: #2d6f8d;
+      }
+    }
+
+    &:has(input:focus-visible) {
+      box-shadow: var(--theme-focus-ring, 0 0 0 3px rgba(45, 111, 141, 0.3));
+    }
   }
 
   input {
-    width: 20px;
-    height: 20px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
     margin: 0;
-    accent-color: #2d6f8d;
-    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
   }
 }
 

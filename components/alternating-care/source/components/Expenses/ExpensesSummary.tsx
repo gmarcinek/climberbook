@@ -49,7 +49,7 @@ export const ExpensesSummary = ({ onAdd, onOpen, hideActions = false }: Expenses
   const { language } = useAppContext();
   const isEnglish = language === 'en';
   const [month, setMonth] = useState(() => dayjs().format('YYYY-MM'));
-  const [range, setRange] = useState<'month' | 'year'>('year');
+  const [range, setRange] = useState<'month' | 'year'>('month');
   const { wards } = useCareWards();
   const payerOptions = usePayerOptions();
   const selfId = payerOptions[0]?.value ?? null;
@@ -206,7 +206,7 @@ export const ExpensesSummary = ({ onAdd, onOpen, hideActions = false }: Expenses
           >
             <ChevronLeft size={18} aria-hidden />
           </button>
-          <strong>{monthLabel}</strong>
+          <strong>{rangeLabel}</strong>
           <button
             type='button'
             aria-label={isEnglish ? 'Next month' : 'Następny miesiąc'}

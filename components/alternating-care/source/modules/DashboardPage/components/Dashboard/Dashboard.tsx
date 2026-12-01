@@ -846,7 +846,6 @@ export const Dashboard = (props: DashboardProps) => {
               <p>{language === 'en' ? 'Overview of today' : 'Przegląd na dziś'}</p>
             </header>
             <CareSummary endDate={endDate} section='overview' wards={careWards} />
-            <SchoolDaySummary wards={wards} />
             <WardCalendarWidgets
               wards={wards
                 .filter((ward): ward is typeof ward & { id: string } => Boolean(ward.id))
@@ -859,6 +858,7 @@ export const Dashboard = (props: DashboardProps) => {
                   }ward=${encodeURIComponent(ward.id)}`,
                 }))}
             />
+            <SchoolDaySummary wards={wards} />
             <CareSummary upcomingCount={11} endDate={endDate} section='upcoming' />
           </div>
         )}

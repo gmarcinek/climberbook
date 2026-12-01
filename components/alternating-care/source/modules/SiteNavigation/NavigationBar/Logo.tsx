@@ -1,6 +1,7 @@
 import { useAppContext } from '@app/AppContext';
 import { useAppTheme } from '@app/ThemeRoot';
 import { colorBlueGreen700, colorRed500 } from '@utils/color';
+import Link from 'next/link';
 import { logoI18n } from './logo.i18n';
 
 export function Logo() {
@@ -9,7 +10,12 @@ export function Logo() {
   const isTimepage = theme === 'timepage';
   const [alternatinText, careText] = logoI18n[language].split(' ');
   return (
-    <div>
+    <Link
+      href='/alternating-care'
+      aria-label={logoI18n[language]}
+      style={{ userSelect: 'none', whiteSpace: 'nowrap', textDecoration: 'none' }}
+      draggable={false}
+    >
       <span
         style={{
           color: isTimepage ? '#e4024b' : colorRed500,
@@ -24,6 +30,6 @@ export function Logo() {
       >
         {careText}
       </span>
-    </div>
+    </Link>
   );
 }

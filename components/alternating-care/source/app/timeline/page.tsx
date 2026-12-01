@@ -51,7 +51,6 @@ import {
   HandCoins,
   Camera,
   CheckCircle2,
-  History,
   ImagePlus,
   Images,
   Paperclip,
@@ -160,7 +159,7 @@ const TYPE_SEARCH_WORDS: Partial<Record<CalendarEventType, string>> = {
   [CalendarEventType.Expense]: 'wydatek koszt płatność zapłata expense payment',
 };
 
-export default function TimelinePage() {
+export default function TimelinePage({ section = 'timeline' }: { section?: 'timeline' | 'expenses' }) {
   const { language, user } = useAppContext();
   const isEnglish = language === 'en';
   const selfId = `self:${user.id}`;
@@ -184,7 +183,7 @@ export default function TimelinePage() {
   } | null>(null);
   const [editedPhoto, setEditedPhoto] = useState<CarePhoto | null>(null);
   const [gallery, setGallery] = useState<{ photos: CarePhoto[]; index: number } | null>(null);
-  const [tab, setTab] = useState<'timeline' | 'expenses'>('timeline');
+  const tab = section;
   const router = useRouter();
   const addMenuRef = useRef<HTMLDivElement>(null);
   // Height of the pinned tabs, so the expenses search can stick right below them.
@@ -198,15 +197,19 @@ export default function TimelinePage() {
     return () => observer.disconnect();
   }, []);
   const today = dayjs().format(DATE_FORMAT);
-  // ?tab=expenses opens that tab (also when already on the page); the old photo
-  // waiting room tab moved to the "Do zatwierdzenia" module.
-  const requestedTab = useSearchParams().get('tab');
+  // Old ?tab= links: expenses have their own route now; the photo waiting room
+  // moved to the "Do zatwierdzenia" module.
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get('tab');
   useEffect(() => {
     if (requestedTab === 'waiting') router.replace('/alternating-care/approvals');
-    if (requestedTab === 'expenses' || requestedTab === 'timeline') {
-      setTab(requestedTab);
+    if (requestedTab === 'expenses' && section === 'timeline') {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete('tab');
+      const query = params.toString();
+      router.replace(`/alternating-care/expenses${query ? `?${query}` : ''}`);
     }
-  }, [requestedTab, router]);
+  }, [requestedTab, router, searchParams, section]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -237,6 +240,7 @@ export default function TimelinePage() {
       if (!response.ok) throw new Error(payload.error ?? 'Timeline start failed');
       return payload.earliest ?? null;
     },
+    enabled: section === 'timeline',
   });
   const earliest = startQuery.data ?? null;
   const nextWindowEnd = (windowEnd: string) => {
@@ -676,6 +680,43 @@ export default function TimelinePage() {
   const visibleBlocks = matchingBlocks.slice(0, visibleCount);
   const canShowMore = matchingBlocks.length > visibleCount || hasOlder;
   const moreSentinelRef = useRef<HTMLLIElement>(null);
+  const axisRef = useRef<HTMLOListElement>(null);
+  const todayRowRef = useRef<HTMLLIElement>(null);
+
+  // The striped "upcoming" backdrop reaches from the top of the axis down to
+  // the "Now" line; axis lines run only between the first and the last dot
+  // (per axis on phones: events left, care right; both on the one desktop axis).
+  useEffect(() => {
+    const axis = axisRef.current;
+    const todayRow = todayRowRef.current;
+    if (!axis || !todayRow) return;
+    const update = () => {
+      axis.style.setProperty(
+        '--now-offset',
+        `${todayRow.offsetTop + todayRow.offsetHeight / 2}px`,
+      );
+      const span = (selector: string) => {
+        const rows = [...axis.querySelectorAll<HTMLElement>(selector)];
+        if (!rows.length) return null;
+        const center = (row: HTMLElement) => row.offsetTop + row.offsetHeight / 2;
+        return { start: center(rows[0]), end: center(rows[rows.length - 1]) };
+      };
+      const setSpan = (name: string, value: { start: number; end: number } | null) => {
+        axis.style.setProperty(`--${name}-start`, `${value?.start ?? 0}px`);
+        axis.style.setProperty(
+          `--${name}-end`,
+          `${value ? axis.offsetHeight - value.end : axis.offsetHeight}px`,
+        );
+      };
+      setSpan('axis', span(`.${styles.careRow}, .${styles.eventRow}`));
+      setSpan('care-axis', span(`.${styles.careRow}`));
+      setSpan('event-axis', span(`.${styles.eventRow}`));
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(axis);
+    return () => observer.disconnect();
+  });
 
   useEffect(() => setVisibleCount(PAGE_SIZE), [query]);
 
@@ -795,6 +836,7 @@ export default function TimelinePage() {
       return (
         <div
           className={styles.careBlock}
+          data-mine={block.subjectId === `self:${user.id}` || undefined}
           title={`${block.label}${wardNames ? ` → ${wardNames}` : ''} · ${formatRange(block)}`}
         >
           {blockWards.length > 0 && (
@@ -972,37 +1014,59 @@ export default function TimelinePage() {
           <span className={settingsStyles.eyebrow}>
             {isEnglish ? 'Care calendar' : 'Kalendarz opieki'}
           </span>
-          <h1>{isEnglish ? 'History' : 'Historia'}</h1>
+          <h1>
+            {tab === 'expenses'
+              ? isEnglish
+                ? 'Expenses'
+                : 'Wydatki'
+              : isEnglish
+                ? 'Event history'
+                : 'Historia wydarzeń'}
+          </h1>
           <p>
-            {isEnglish
-              ? 'Care, events, expenses, closed tasks and photos from today back in time.'
-              : 'Opieka, wydarzenia, wydatki, zamknięte zadania i zdjęcia od dziś wstecz.'}
+            <span className={styles.leadLong}>
+              {tab === 'expenses'
+                ? isEnglish
+                  ? 'Alimony, expenses and recurring payments, month by month.'
+                  : 'Alimenty, wydatki i płatności cykliczne, miesiąc po miesiącu.'
+                : isEnglish
+                  ? 'Care, events, expenses, closed tasks and photos from today back in time.'
+                  : 'Opieka, wydarzenia, wydatki, zamknięte zadania i zdjęcia od dziś wstecz.'}
+            </span>
+            <span className={styles.leadShort}>
+              {tab === 'expenses'
+                ? isEnglish
+                  ? 'Alimony and expenses.'
+                  : 'Alimenty i wydatki.'
+                : isEnglish
+                  ? 'Everything from today back.'
+                  : 'Wszystko od dziś wstecz.'}
+            </span>
           </p>
         </header>
 
+        {tab === 'timeline' && (
         <div className={styles.stickyHeader} ref={stickyHeaderRef}>
         <div className={styles.tabsRow}>
-        <div className={styles.tabs} role='tablist'>
-          <button
-            type='button'
-            role='tab'
-            aria-selected={tab === 'timeline'}
-            onClick={() => setTab('timeline')}
-          >
-            <History size={16} aria-hidden />
-            <span className={styles.tabLabelLong}>{isEnglish ? 'Timeline' : 'Oś czasu'}</span>
-            <span className={styles.tabLabelShort}>{isEnglish ? 'Timeline' : 'Oś'}</span>
-          </button>
-          <button
-            type='button'
-            role='tab'
-            aria-selected={tab === 'expenses'}
-            onClick={() => setTab('expenses')}
-          >
-            <Wallet size={16} aria-hidden />
-            {isEnglish ? 'Expenses' : 'Wydatki'}
-          </button>
-        </div>
+          <label className={styles.searchBox}>
+            <Search size={16} aria-hidden />
+            <input
+              type='search'
+              value={search}
+              placeholder={isEnglish ? 'Search…' : 'Szukaj…'}
+              aria-label={isEnglish ? 'Search the timeline' : 'Szukaj na osi czasu'}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {search && (
+              <button
+                type='button'
+                aria-label={isEnglish ? 'Clear search' : 'Wyczyść wyszukiwanie'}
+                onClick={() => setSearch('')}
+              >
+                <X size={15} aria-hidden />
+              </button>
+            )}
+          </label>
           <div className={styles.addMenu} ref={addMenuRef}>
             <button
               type='button'
@@ -1075,35 +1139,8 @@ export default function TimelinePage() {
             )}
           </div>
         </div>
-
-        {tab === 'timeline' && (
-        <div className={styles.stickyBar}>
-          <label className={styles.searchBox}>
-            <Search size={16} aria-hidden />
-            <input
-              type='search'
-              value={search}
-              placeholder={
-                isEnglish
-                  ? 'Search care, events, expenses, tasks, photos…'
-                  : 'Szukaj w opiece, wydarzeniach, wydatkach, zadaniach, zdjęciach…'
-              }
-              aria-label={isEnglish ? 'Search the timeline' : 'Szukaj na osi czasu'}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {search && (
-              <button
-                type='button'
-                aria-label={isEnglish ? 'Clear search' : 'Wyczyść wyszukiwanie'}
-                onClick={() => setSearch('')}
-              >
-                <X size={15} aria-hidden />
-              </button>
-            )}
-          </label>
         </div>
         )}
-        </div>
 
         {tab === 'timeline' && (
           <div className={styles.legend} aria-hidden>
@@ -1122,7 +1159,14 @@ export default function TimelinePage() {
 
         {tab === 'timeline' && (
         <>
-        <ol className={styles.axis} aria-busy={eventsQuery.isFetching || photosQuery.isFetching}>
+        <ol
+          ref={axisRef}
+          className={styles.axis}
+          aria-busy={eventsQuery.isFetching || photosQuery.isFetching}
+        >
+          {upcomingBlocks.length > 0 && (
+            <li className={styles.upcomingBackdrop} aria-hidden />
+          )}
           {upcomingBlocks.length > 0 && (
             <li className={styles.upcomingRow}>
               <span>
@@ -1139,7 +1183,7 @@ export default function TimelinePage() {
               {renderBlock(block)}
             </li>
           ))}
-          <li className={styles.todayRow}>
+          <li className={styles.todayRow} ref={todayRowRef}>
             <span className={styles.todayMarker}>
               {isEnglish ? 'Now' : 'Teraz'} · {dayjs(today).locale(language).format('D MMM')}
             </span>

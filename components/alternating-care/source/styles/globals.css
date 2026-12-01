@@ -198,7 +198,36 @@ html[data-care-theme='timepage'] .alternatingCareRoot ::selection {
   border-inline-start-color: #ff4f4f;
 }
 
+/* FORMS */
+/* One placeholder colour for every input in the care app. */
+.alternatingCareRoot input::placeholder,
+.alternatingCareRoot textarea::placeholder {
+  color: #9aa3ab;
+  opacity: 1;
+}
+
 /* SCROLL */
+/* The page itself scrolls on some views (e.g. the planner on mobile); use the
+   app's scrollbar instead of the platform's red one. */
+html:has(.alternatingCareRoot) {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+html:has(.alternatingCareRoot)::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+  background: #fff;
+}
+html:has(.alternatingCareRoot)::-webkit-scrollbar-track {
+  background: #fff;
+}
+html:has(.alternatingCareRoot)::-webkit-scrollbar-thumb {
+  background-color: rgba(45, 84, 101, 0.22);
+  border-radius: 999px;
+}
+html:has(.alternatingCareRoot)::-webkit-scrollbar-button {
+  display: none;
+}
 /* Reset inherited standard scrollbar props from platform html so the
    ::-webkit-scrollbar rules below take effect in Chromium. */
 :where(.alternatingCareRoot),

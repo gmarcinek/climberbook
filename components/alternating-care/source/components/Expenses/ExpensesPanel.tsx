@@ -41,12 +41,16 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import type { ExpenseForm } from './ExpenseDialog';
 import styles from './expensesPanel.module.scss';
 
 type View = 'months' | 'recurring';
 type Filter = 'all' | 'expense' | 'alimony' | 'unconfirmed';
+
+const isFilter = (value: string | null): value is Filter =>
+  value === 'all' || value === 'expense' || value === 'alimony' || value === 'unconfirmed';
 
 const MONTHS_PAGE = 6;
 
@@ -61,9 +65,16 @@ export const ExpensesPanel = ({ onAdd, onOpen, onOpenSeries }: ExpensesPanelProp
   const { language } = useAppContext();
   const isEnglish = language === 'en';
   const [view, setView] = useState<View>('months');
+  // The top menu links straight to ?view=recurring and ?filter=alimony|all.
+  const searchParams = useSearchParams();
+  const requestedView = searchParams.get('view');
+  const requestedFilter = searchParams.get('filter');
+  useEffect(() => {
+    if (requestedView === 'months' || requestedView === 'recurring') setView(requestedView);
+  }, [requestedView]);
   const views: Array<{ value: View; label: string; icon: typeof List }> = [
-    { value: 'months', label: isEnglish ? 'Months' : 'Miesiące', icon: List },
-    { value: 'recurring', label: isEnglish ? 'Planned' : 'Plany', icon: CalendarClock },
+    { value: 'months', label: isEnglish ? 'Expense history' : 'Historia wydatków', icon: List },
+    { value: 'recurring', label: isEnglish ? 'Recurring plans' : 'Plany cykliczne', icon: CalendarClock },
   ];
 
   return (
@@ -84,10 +95,13 @@ export const ExpensesPanel = ({ onAdd, onOpen, onOpenSeries }: ExpensesPanelProp
           ))}
         </div>
         <div className={styles.actions}>
-          <button type='button' onClick={() => onAdd('expense')}>
-            <Plus size={15} aria-hidden />
-            {isEnglish ? 'Expense' : 'Wydatek'}
-          </button>
+          {/* Plans only take recurring payments and alimony; one-off expenses live in the history. */}
+          {view === 'months' && (
+            <button type='button' onClick={() => onAdd('expense')}>
+              <Plus size={15} aria-hidden />
+              {isEnglish ? 'Expense' : 'Wydatek'}
+            </button>
+          )}
           <button type='button' data-kind='recurring' onClick={() => onAdd('planned')}>
             <CalendarClock size={15} aria-hidden />
             {isEnglish ? 'Plan' : 'Zaplanuj'}
@@ -98,7 +112,9 @@ export const ExpensesPanel = ({ onAdd, onOpen, onOpenSeries }: ExpensesPanelProp
           </button>
         </div>
       </header>
-      {view === 'months' && <MonthsView onOpen={onOpen} />}
+      {view === 'months' && (
+        <MonthsView onOpen={onOpen} requestedFilter={isFilter(requestedFilter) ? requestedFilter : null} />
+      )}
       {view === 'recurring' && <RecurringView onOpenSeries={onOpenSeries} onAdd={onAdd} />}
     </div>
   );
@@ -205,10 +221,19 @@ const EntryRow = ({
   );
 };
 
-const MonthsView = ({ onOpen }: { onOpen: (expense: CareExpense) => void }) => {
+const MonthsView = ({
+  onOpen,
+  requestedFilter,
+}: {
+  onOpen: (expense: CareExpense) => void;
+  requestedFilter: Filter | null;
+}) => {
   const { language } = useAppContext();
   const isEnglish = language === 'en';
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter>(requestedFilter ?? 'all');
+  useEffect(() => {
+    if (requestedFilter) setFilter(requestedFilter);
+  }, [requestedFilter]);
   const [visibleMonths, setVisibleMonths] = useState(MONTHS_PAGE);
   // Upcoming payments one month ahead at a time; more months load on demand.
   const [upcomingMonths, setUpcomingMonths] = useState(1);
@@ -355,7 +380,8 @@ const MonthsView = ({ onOpen }: { onOpen: (expense: CareExpense) => void }) => {
       </div>
 
       {upcoming.length > 0 && (
-        <section className={styles.month}>
+        <div className={styles.upcomingZone}>
+        <section className={styles.upcomingMonth}>
           <header className={styles.monthHeader}>
             <h3>
               <CalendarClock size={16} aria-hidden />
@@ -420,6 +446,12 @@ const MonthsView = ({ onOpen }: { onOpen: (expense: CareExpense) => void }) => {
             )}
           </div>
         </section>
+        <div className={styles.nowDivider} aria-hidden>
+          <span>
+            {isEnglish ? 'Now' : 'Teraz'} · {dayjs(today).locale(language).format('D MMM')}
+          </span>
+        </div>
+        </div>
       )}
 
       {months.length === 0 && (
@@ -546,6 +578,10 @@ const RecurringView = ({
   }
 
   return (
+    <>
+    <h3 className={styles.seriesHeading}>
+      {isEnglish ? 'Existing recurring plans' : 'Istniejące plany cykliczne'}
+    </h3>
     <ul className={styles.seriesList}>
       {list.map((series) => {
         const entries = entriesBySeries.get(series.id) ?? [];
@@ -621,5 +657,6 @@ const RecurringView = ({
         );
       })}
     </ul>
+    </>
   );
 };

@@ -34,11 +34,11 @@ import {
   ChevronsRight,
   GripVertical,
   Plus,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { CareSummary } from '../CareSummary/CareSummary';
 import {
   CSSProperties,
   MouseEvent as ReactMouseEvent,
@@ -52,6 +52,8 @@ import styles from './CarePlanner.module.scss';
 
 const CARE_HOME = '/alternating-care';
 const PREVIEW_MONTHS = 12;
+const SMALL_MOBILE_MAX_WIDTH = 767;
+const SMALL_MOBILE_PREVIEW_MONTHS = 3;
 const DEFAULT_REPEATS = 6;
 const MAX_PLAN_DAYS = 3660;
 
@@ -115,7 +117,6 @@ const isPainted = (
   (wardIds.length ? wardIds : [null]).every(
     (wardId) => strokes[strokeKey(date, wardId)]?.subjectId === subjectId,
   );
-type PlannerView = 'planning' | 'upcoming';
 type WizardStep = 1 | 2 | 3;
 
 const confirmationCode = () =>
@@ -250,7 +251,6 @@ export function CarePlanner() {
   const locale = isEnglish ? 'en' : 'pl';
 
   const [tab, setTab] = useState<PlannerTab>('manual');
-  const [view, setView] = useState<PlannerView>('planning');
   const [caregivers, setCaregivers] = useState<Caregiver[]>([]);
   const [viewStart, setViewStart] = useState(
     dayjs().subtract(1, 'month').startOf('month')
@@ -385,6 +385,16 @@ export function CarePlanner() {
     return () => observer.disconnect();
   }, [previewGrid]);
 
+  // Small phones page through the preview instead of rendering a whole year.
+  const [isSmallMobile, setIsSmallMobile] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia(`(max-width: ${SMALL_MOBILE_MAX_WIDTH}px)`);
+    const update = () => setIsSmallMobile(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
   // In the cycle wizard the preview grows until the last simulated day is visible;
   // the count is rounded up so the last grid row is always full.
   const monthCount = useMemo(() => {
@@ -393,8 +403,9 @@ export function CarePlanner() {
       ? dayjs(lastDate).startOf('month').diff(viewStart, 'month') + 1
       : 0;
     const months = Math.max(previewMinMonths, neededMonths);
+    if (isSmallMobile) return Math.min(months, SMALL_MOBILE_PREVIEW_MONTHS);
     return Math.ceil(months / previewColumns) * previewColumns;
-  }, [endDate, previewColumns, previewMinMonths, removeEnd, tab, viewStart]);
+  }, [endDate, isSmallMobile, previewColumns, previewMinMonths, removeEnd, tab, viewStart]);
 
   const previewMonths = useMemo(
     () =>
@@ -565,7 +576,6 @@ export function CarePlanner() {
 
   const isDayDimmed = useCallback(
     (date: string) => {
-      if (view === 'upcoming') return false;
       if (tab === 'manual') {
         return manualCount > 0 && !manualDates.has(date);
       }
@@ -586,14 +596,12 @@ export function CarePlanner() {
       startDate,
       tab,
       today,
-      view,
     ]
   );
 
   const handleDayClick = useCallback<OnDayClickHandler>(
     (day, event) => {
       if (day.isOffset) return;
-      if (view === 'upcoming') return;
       const isShift = Boolean(event?.shiftKey);
       if (isShift) window.getSelection()?.removeAllRanges();
       if (tab === 'remove') {
@@ -666,7 +674,6 @@ export function CarePlanner() {
       step,
       tab,
       today,
-      view,
     ]
   );
 
@@ -783,9 +790,7 @@ export function CarePlanner() {
       ? manualEvents
       : tab === 'remove'
         ? scopedEvents
-        : view === 'upcoming'
-          ? scopedEvents
-          : cycleEvents;
+        : cycleEvents;
   const previewEvents = useMemo(
     () =>
       hiddenSubjects.size
@@ -865,10 +870,6 @@ export function CarePlanner() {
       <div className={styles.body}>
         <aside className={styles.summaryPanel}>
           <div className={styles.titleBar}>
-            <Link href={CARE_HOME} className={styles.back}>
-              <ArrowLeft size={16} />
-              {isEnglish ? 'Back to care' : 'Wróć do opieki'}
-            </Link>
             <h1 id='care-planner-title'>{isEnglish ? 'Care plan' : 'Plan opieki'}</h1>
             {wards.length > 1 && (
               <div className={styles.wardScope}>
@@ -917,28 +918,7 @@ export function CarePlanner() {
               </div>
             )}
           </div>
-          <div className={styles.primaryTabs} role='tablist'>
-            <button
-              type='button'
-              role='tab'
-              aria-selected={view === 'planning'}
-              data-active={view === 'planning'}
-              onClick={() => setView('planning')}
-            >
-              {isEnglish ? 'Care planning' : 'Planowanie opieki'}
-            </button>
-            <button
-              type='button'
-              role='tab'
-              aria-selected={view === 'upcoming'}
-              data-active={view === 'upcoming'}
-              onClick={() => setView('upcoming')}
-            >
-              {isEnglish ? 'Planned care' : 'Zaplanowana opieka'}
-            </button>
-          </div>
-
-          {view === 'planning' && <div className={styles.tabs} role='tablist'>
+          <div className={styles.tabs} role='tablist'>
             <button
               type='button'
               role='tab'
@@ -966,20 +946,8 @@ export function CarePlanner() {
             >
               {isEnglish ? 'Remove' : 'Usuwanie'}
             </button>
-          </div>}
+          </div>
 
-          {view === 'upcoming' && (
-            <div className={styles.upcomingPanel}>
-              <CareSummary
-                windowDays={365}
-                upcomingCount='all'
-                endDate={viewEnd.subtract(1, 'day').format(dateFormat)}
-                section='upcoming'
-              />
-            </div>
-          )}
-
-          {view === 'planning' && <>
           {tab === 'remove' && (
             <div className={styles.stepBody}>
               <p className={styles.hint}>
@@ -1325,7 +1293,6 @@ export function CarePlanner() {
           )}
 
           {error && <p className={styles.error}>{error}</p>}
-          </>}
         </aside>
 
         <main className={styles.previewPanel} onScroll={clearDayDetails}>
@@ -1345,6 +1312,7 @@ export function CarePlanner() {
               {tab === 'cycles' && startDate && (
                 <button
                   type='button'
+                  className={styles.desktopNav}
                   onClick={() =>
                     setViewStart(dayjs(startDate).subtract(1, 'month').startOf('month'))
                   }
@@ -1354,7 +1322,7 @@ export function CarePlanner() {
               )}
               <button
                 type='button'
-                className={styles.iconButton}
+                className={`${styles.iconButton} ${styles.desktopNav}`}
                 onClick={() => setViewStart((month) => month.subtract(1, 'year'))}
                 aria-label={isEnglish ? 'Previous year' : 'Poprzedni rok'}
               >
@@ -1388,6 +1356,16 @@ export function CarePlanner() {
               />
               <button
                 type='button'
+                className={styles.todayButton}
+                onClick={() => {
+                  setViewStart(dayjs().startOf('month'));
+                  setPreviewMinMonths(PREVIEW_MONTHS);
+                }}
+              >
+                {isEnglish ? 'Today' : 'Dziś'}
+              </button>
+              <button
+                type='button'
                 className={styles.iconButton}
                 onClick={() => setViewStart((month) => month.add(1, 'month'))}
                 aria-label={isEnglish ? 'Next month' : 'Następny miesiąc'}
@@ -1396,7 +1374,7 @@ export function CarePlanner() {
               </button>
               <button
                 type='button'
-                className={styles.iconButton}
+                className={`${styles.iconButton} ${styles.desktopNav}`}
                 onClick={() => setViewStart((month) => month.add(1, 'year'))}
                 aria-label={isEnglish ? 'Next year' : 'Następny rok'}
               >
@@ -1404,21 +1382,15 @@ export function CarePlanner() {
               </button>
               <button
                 type='button'
-                onClick={() => {
-                  setViewStart(dayjs().startOf('year'));
-                  setPreviewMinMonths(PREVIEW_MONTHS);
-                }}
-              >
-                {dayjs().year()}
-              </button>
-              <button
-                type='button'
+                className={`${styles.iconButton} ${styles.desktopNav}`}
                 onClick={() => {
                   setViewStart(dayjs().subtract(1, 'month').startOf('month'));
                   setPreviewMinMonths(PREVIEW_MONTHS);
                 }}
+                aria-label={isEnglish ? 'Reset range' : 'Resetuj zakres'}
+                title={isEnglish ? 'Reset range' : 'Resetuj zakres'}
               >
-                Reset
+                <RotateCcw size={16} />
               </button>
             </div>
           </div>
@@ -1510,7 +1482,7 @@ export function CarePlanner() {
         </main>
       </div>
 
-      {view !== 'upcoming' && <footer className={styles.footer}>
+      <footer className={styles.footer}>
         <span>
           {tab === 'manual'
             ? isEnglish
@@ -1571,7 +1543,7 @@ export function CarePlanner() {
             </button>
           )}
         </div>
-      </footer>}
+      </footer>
     </section>
   );
 }

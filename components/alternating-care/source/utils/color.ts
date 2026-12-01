@@ -37,6 +37,16 @@ export const swatches = [
   ['#3E2723', '#5D4037', '#795548', '#A1887F', '#D7CCC8'], // Brown
   ['#263238', '#455A64', '#607D8B', '#90A4AE', '#CFD8DC'], // Be Grey
 ];
+// Darker shade of a hex colour, used for custody tile borders.
+export function darkenColor(color: string, amount = 0.28) {
+  const hex = color.replace('#', '');
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return color;
+  const value = parseInt(hex, 16);
+  const channel = (shift: number) =>
+    Math.round(((value >> shift) & 255) * (1 - amount));
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
+}
+
 export function getTextColorByBackground(backgroundHex?: string): string {
   if (!backgroundHex) {
     return '';
