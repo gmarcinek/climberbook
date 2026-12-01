@@ -42,9 +42,10 @@ import {
 } from '@utils/careExpenses';
 import { CARE_PHOTOS_QUERY_KEY, listCarePhotos } from '@utils/carePhotos';
 import { useCareWards } from '@utils/useCareWards';
-import crypto from 'crypto';
+import { randomHex } from '@utils/randomHex';
 import dayjs from 'dayjs';
 import {
+  Bookmark,
   CalendarClock,
   CalendarPlus,
   Check,
@@ -90,8 +91,8 @@ function eventForExpense(draft: ExpenseDraft, type: CalendarEventType, name: str
   const startTime =
     draft.dateMode === 'datetime' && match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
   return {
-    id: crypto.randomBytes(16).toString('hex'),
-    groupId: crypto.randomBytes(16).toString('hex'),
+    id: randomHex(),
+    groupId: randomHex(),
     creationTime: Date.now(),
     date: draft.date,
     type,
@@ -101,6 +102,25 @@ function eventForExpense(draft: ExpenseDraft, type: CalendarEventType, name: str
     style: { background: getEventTypeColor(type), color: '#FFFFFF', completed: false },
     startTime,
   };
+}
+
+/** Settings remembered per form and pre-filled into its new entries. */
+type ExpensePreset = Partial<
+  Pick<
+    ExpenseDraft,
+    'name' | 'amount' | 'currency' | 'payer' | 'recipient' | 'wardIds' | 'alimonyBasis' | 'category'
+  >
+> & { dateMode?: 'date' | 'datetime'; isPlan?: boolean; count?: string };
+
+const presetKey = (form: ExpenseForm) => `careExpenseDialogPreset:${form}`;
+
+function readPreset(form: ExpenseForm): ExpensePreset | null {
+  try {
+    const stored = localStorage.getItem(presetKey(form));
+    return stored ? (JSON.parse(stored) as ExpensePreset) : null;
+  } catch {
+    return null;
+  }
 }
 
 const formOf = (expense?: CareExpense, series?: CareExpenseSeries): ExpenseForm => {
@@ -143,10 +163,12 @@ export const ExpenseDialog = ({
   const today = dayjs().format('YYYY-MM-DD');
   const form = expense || series ? formOf(expense, series) : requestedForm;
   const [editedSeries, setEditedSeries] = useState(series);
+  const [preset] = useState(() => (expense || series ? null : readPreset(form)));
   const [draft, setDraft] = useState(() => {
     if (series) return seriesToDraft(series);
     if (expense) return toExpenseDraft(expense, initialDate ?? today);
     const date = initialDate ?? (form === 'planned' ? dayjs().add(1, 'day').format('YYYY-MM-DD') : today);
+    const { isPlan: _isPlan, count: _count, ...presetFields } = preset ?? {};
     return emptyExpenseDraft({
       date,
       dateMode: 'date',
@@ -161,15 +183,17 @@ export const ExpenseDialog = ({
             alimonyBasis: 'court' as const,
           }
         : {}),
+      ...presetFields,
     });
   });
   // Alimony is planned monthly by default; a single payment can be recorded too.
-  const [isAlimonyPlan, setIsAlimonyPlan] = useState(!expense);
+  const [isAlimonyPlan, setIsAlimonyPlan] = useState(!expense && (preset?.isPlan ?? true));
   const [count, setCount] = useState(() => {
     if (series) {
       const value = seriesCount(series);
       return value ? String(value) : '';
     }
+    if (preset?.count !== undefined) return preset.count;
     return form === 'planned' ? '1' : '';
   });
   const [groupId, setGroupId] = useState<string | null>(expense?.groupId ?? initialGroupId);
@@ -206,12 +230,40 @@ export const ExpenseDialog = ({
 
   // Wards load asynchronously; new entries default to all of them once known.
   const childKey = childIds.join(',');
+  // Remembered wards that no longer exist are dropped.
   useEffect(() => {
     if (expense || series || !childKey) return;
-    setDraft((current) =>
-      current.wardIds.length === 0 ? { ...current, wardIds: childKey.split(',') } : current,
-    );
+    const known = childKey.split(',');
+    setDraft((current) => {
+      const kept = current.wardIds.filter((id) => known.includes(id));
+      if (kept.length === current.wardIds.length && kept.length > 0) return current;
+      return { ...current, wardIds: kept.length > 0 ? kept : known };
+    });
   }, [childKey, expense, series]);
+
+  const rememberSettings = () => {
+    const next: ExpensePreset = {
+      name: draft.name,
+      amount: draft.amount,
+      currency: draft.currency,
+      payer: draft.payer,
+      recipient: draft.recipient,
+      wardIds: draft.wardIds,
+      alimonyBasis: draft.alimonyBasis,
+      category: draft.category,
+      dateMode: draft.dateMode === 'datetime' ? 'datetime' : 'date',
+      ...(form === 'alimony' ? { isPlan: isAlimonyPlan } : {}),
+      ...(isSeriesForm ? { count } : {}),
+    };
+    try {
+      localStorage.setItem(presetKey(form), JSON.stringify(next));
+      toast(isEnglish ? 'Settings remembered.' : 'Ustawienia zapamiętane.', { type: 'success' });
+    } catch {
+      toast(isEnglish ? 'Could not remember the settings.' : 'Nie udało się zapamiętać ustawień.', {
+        type: 'error',
+      });
+    }
+  };
 
   // New alimony starts with the list of existing plans, paid and received.
   const showPlans = form === 'alimony' && !expense && !editedSeries;
@@ -249,7 +301,7 @@ export const ExpenseDialog = ({
         ? `"${plan.name}" hasn't started yet. Delete the whole plan?`
         : `„${plan.name}” jeszcze się nie zaczął. Usunąć cały plan?`;
     // Ending a plan is irreversible: the user retypes a one-off code to confirm.
-    const code = crypto.randomUUID().slice(0, 8);
+    const code = globalThis.crypto.randomUUID().slice(0, 8);
     const typed = window.prompt(
       `${question}\n\n${
         isEnglish ? 'To confirm, type the code:' : 'Aby potwierdzić, przepisz kod:'
@@ -769,6 +821,21 @@ export const ExpenseDialog = ({
             >
               <Trash2 size={15} aria-hidden />
               {isEnglish ? 'Delete' : 'Usuń'}
+            </button>
+          )}
+          {!expense && !editedSeries && (
+            <button
+              type='button'
+              className={`${photoStyles.secondaryButton} ${styles.rememberButton}`}
+              onClick={rememberSettings}
+              title={
+                isEnglish
+                  ? 'New entries of this kind will start with these values'
+                  : 'Nowe wpisy tego rodzaju zaczną się od tych wartości'
+              }
+            >
+              <Bookmark size={15} aria-hidden />
+              {isEnglish ? 'Remember settings' : 'Zapamiętaj ustawienia'}
             </button>
           )}
           <button type='button' className={photoStyles.secondaryButton} onClick={onClose}>

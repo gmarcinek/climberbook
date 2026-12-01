@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import "./theme.scss";
-import { ClimberbookRouteProvider } from "@/components/climberbook/providers/ClimberbookRouteProvider";
 import { ThemeProvider } from "@/components/climberbook/providers/ThemeProvider";
 import { PlatformLanguageProvider } from "@/components/platform/PlatformLanguageProvider";
 
@@ -20,9 +19,7 @@ export default function RootLayout({
     <html lang="pl">
       <body className="theme-default">
         <ThemeProvider>
-          <PlatformLanguageProvider>
-            <ClimberbookRouteProvider>{children}</ClimberbookRouteProvider>
-          </PlatformLanguageProvider>
+          <PlatformLanguageProvider>{children}</PlatformLanguageProvider>
         </ThemeProvider>
       </body>
       <Script

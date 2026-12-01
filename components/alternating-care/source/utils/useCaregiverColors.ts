@@ -1,5 +1,6 @@
 'use client';
 
+import { useAppContext } from '@app/AppContext';
 import { useAppTheme } from '@app/ThemeRoot';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -7,6 +8,7 @@ import {
   CARE_COLORS_QUERY_KEY,
   CaregiverColors,
   caregiverThemeColor,
+  gamutCareColor,
 } from './caregiverColors';
 
 export type SavedCaregiver = {
@@ -39,14 +41,23 @@ export function useCaregivers(): SavedCaregiver[] {
 export function useCaregiverColors(): CaregiverColors {
   const caregivers = useCaregivers();
   const { theme } = useAppTheme();
-  return useMemo(
-    () =>
-      Object.fromEntries(
-        caregivers.flatMap((item) => {
-          const color = caregiverThemeColor(item, theme);
-          return color ? [[item.subjectId, color]] : [];
-        })
-      ),
-    [caregivers, theme]
-  );
+  const { user } = useAppContext();
+  return useMemo(() => {
+    const colors: CaregiverColors = {};
+    // Timepage keeps its own teal defaults; other themes start from the default gamut.
+    if (theme !== 'timepage') {
+      if (user?.id) colors[`self:${user.id}`] = gamutCareColor(`self:${user.id}`, 0);
+      let caregiverIndex = 0;
+      caregivers.forEach((item) => {
+        const isExtra = item.subjectId.startsWith('caregiver:');
+        colors[item.subjectId] = gamutCareColor(item.subjectId, caregiverIndex);
+        if (isExtra) caregiverIndex += 1;
+      });
+    }
+    caregivers.forEach((item) => {
+      const color = caregiverThemeColor(item, theme);
+      if (color) colors[item.subjectId] = color;
+    });
+    return colors;
+  }, [caregivers, theme, user?.id]);
 }

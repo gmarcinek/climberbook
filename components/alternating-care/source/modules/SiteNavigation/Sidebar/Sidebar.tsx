@@ -12,7 +12,6 @@ import {
   CalendarRange,
   CalendarSearch,
   ClipboardCheck,
-  HandCoins,
   History,
   House,
   ListTodo,
@@ -100,17 +99,12 @@ export const Sidebar = (props: SidebarProps) => {
       title: i18n.expenses,
       items: [
         {
-          href: '/alternating-care/expenses?view=months&filter=alimony',
-          label: i18n.alimony,
-          icon: HandCoins,
-        },
-        {
           href: '/alternating-care/expenses?view=months&filter=all',
-          label: i18n.expenseHistory,
+          label: i18n.expenseHistoryShort,
           icon: Receipt,
         },
-        { href: '/alternating-care/expenses?view=recurring', label: i18n.recurringExpenses, icon: Repeat },
-        { href: '/alternating-care/analytics?tab=expenses', label: i18n.expenseAnalysis, icon: PieChart },
+        { href: '/alternating-care/expenses?view=recurring', label: i18n.recurringExpensesShort, icon: Repeat },
+        { href: '/alternating-care/expenses?view=summary', label: i18n.expenseAnalysisShort, icon: PieChart },
       ],
     },
     {

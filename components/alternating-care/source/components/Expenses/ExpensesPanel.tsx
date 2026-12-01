@@ -35,6 +35,7 @@ import {
   HandCoins,
   List,
   Paperclip,
+  PieChart,
   Plus,
   Repeat,
   Search,
@@ -44,9 +45,10 @@ import {
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import type { ExpenseForm } from './ExpenseDialog';
+import { ExpensesSummary } from './ExpensesSummary';
 import styles from './expensesPanel.module.scss';
 
-type View = 'months' | 'recurring';
+type View = 'months' | 'recurring' | 'summary';
 type Filter = 'all' | 'expense' | 'alimony' | 'unconfirmed';
 
 const isFilter = (value: string | null): value is Filter =>
@@ -65,32 +67,53 @@ export const ExpensesPanel = ({ onAdd, onOpen, onOpenSeries }: ExpensesPanelProp
   const { language } = useAppContext();
   const isEnglish = language === 'en';
   const [view, setView] = useState<View>('months');
-  // The top menu links straight to ?view=recurring and ?filter=alimony|all.
+  // Links can open a tab directly: ?view=months|recurring|summary and ?filter=alimony|all.
   const searchParams = useSearchParams();
   const requestedView = searchParams.get('view');
   const requestedFilter = searchParams.get('filter');
   useEffect(() => {
-    if (requestedView === 'months' || requestedView === 'recurring') setView(requestedView);
+    if (requestedView === 'months' || requestedView === 'recurring' || requestedView === 'summary') {
+      setView(requestedView);
+    }
   }, [requestedView]);
-  const views: Array<{ value: View; label: string; icon: typeof List }> = [
-    { value: 'months', label: isEnglish ? 'Expense history' : 'Historia wydatków', icon: List },
-    { value: 'recurring', label: isEnglish ? 'Recurring plans' : 'Plany cykliczne', icon: CalendarClock },
+  // Short labels replace the full ones on narrow screens.
+  const views: Array<{ value: View; label: string; short: string; icon: typeof List }> = [
+    {
+      value: 'months',
+      label: isEnglish ? 'Expense history' : 'Historia wydatków',
+      short: isEnglish ? 'History' : 'Historia',
+      icon: List,
+    },
+    {
+      value: 'recurring',
+      label: isEnglish ? 'Recurring expenses' : 'Wydatki cykliczne',
+      short: isEnglish ? 'Recurring' : 'Cykle',
+      icon: CalendarClock,
+    },
+    {
+      value: 'summary',
+      label: isEnglish ? 'Summary' : 'Zestawienie',
+      short: isEnglish ? 'Analysis' : 'Analiza',
+      icon: PieChart,
+    },
   ];
 
   return (
     <div className={styles.panel}>
       <header className={styles.toolbar}>
         <div className={styles.views} role='tablist'>
-          {views.map(({ value, label, icon: Icon }) => (
+          {views.map(({ value, label, short, icon: Icon }) => (
             <button
               key={value}
               type='button'
               role='tab'
               aria-selected={view === value}
+              aria-label={label}
               onClick={() => setView(value)}
             >
               <Icon size={15} aria-hidden />
-              {label}
+              <span className={styles.viewLabel}>{label}</span>
+              <span className={styles.viewShort}>{short}</span>
             </button>
           ))}
         </div>
@@ -116,6 +139,7 @@ export const ExpensesPanel = ({ onAdd, onOpen, onOpenSeries }: ExpensesPanelProp
         <MonthsView onOpen={onOpen} requestedFilter={isFilter(requestedFilter) ? requestedFilter : null} />
       )}
       {view === 'recurring' && <RecurringView onOpenSeries={onOpenSeries} onAdd={onAdd} />}
+      {view === 'summary' && <ExpensesSummary onAdd={() => undefined} onOpen={onOpen} hideActions />}
     </div>
   );
 };

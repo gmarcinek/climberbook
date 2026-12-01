@@ -4,7 +4,7 @@ import type { CalendarEvent } from '@api/db/types';
 import { useAppContext } from '@app/AppContext';
 import { dateFormat } from '@components/Calendar/Calendar.helpers';
 import { colorBlueGreen700, getTextColor, white } from '@utils/color';
-import crypto from 'crypto';
+import { randomHex } from '@utils/randomHex';
 import dayjs from 'dayjs';
 import { useRouter } from 'next/navigation';
 import {
@@ -268,10 +268,10 @@ export const useDashboardEventForm = (props: useDashboardEventFormProps) => {
       const typeToSave = type?.toUpperCase() as CalendarEventType;
       const groupId = preserveGroupId && initialEvent
         ? initialEvent.groupId
-        : crypto.randomBytes(16).toString('hex');
+        : randomHex();
 
       const newEvents = selection.map((date) => ({
-        id: crypto.randomBytes(16).toString('hex'),
+        id: randomHex(),
 
         groupId:
           typeToSave === CalendarEventType.Alternating ? typeToSave : groupId,

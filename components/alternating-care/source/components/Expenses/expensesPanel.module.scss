@@ -39,6 +39,20 @@
       color: #fff;
     }
   }
+
+  .viewShort {
+    display: none;
+  }
+
+  @media (max-width: 640px) {
+    .viewLabel {
+      display: none;
+    }
+
+    .viewShort {
+      display: inline;
+    }
+  }
 }
 
 .actions {

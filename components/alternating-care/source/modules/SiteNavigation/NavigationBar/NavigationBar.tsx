@@ -18,16 +18,12 @@ import {
   CalendarDays,
   CalendarRange,
   CalendarSearch,
-  HandCoins,
   HeartHandshake,
   History,
   House,
   ListTodo,
   type LucideIcon,
   Menu,
-  PieChart,
-  Receipt,
-  Repeat,
   Settings,
   Users,
   Wallet,
@@ -75,32 +71,6 @@ export const NavigationBar = (props: NavbarProps) => {
         { href: '/alternating-care/analytics', label: i18n.careAnalysis, icon: BarChart3 },
       ],
     },
-    {
-      label: i18n.expenses,
-      icon: Wallet,
-      items: [
-        {
-          href: '/alternating-care/expenses?view=months&filter=alimony',
-          label: i18n.alimony,
-          icon: HandCoins,
-        },
-        {
-          href: '/alternating-care/expenses?view=months&filter=all',
-          label: i18n.expenseHistory,
-          icon: Receipt,
-        },
-        {
-          href: '/alternating-care/expenses?view=recurring',
-          label: i18n.recurringExpenses,
-          icon: Repeat,
-        },
-        {
-          href: '/alternating-care/analytics?tab=expenses',
-          label: i18n.expenseAnalysis,
-          icon: PieChart,
-        },
-      ],
-    },
   ];
   const linkClass = 'flex items-center gap-1';
 
@@ -132,6 +102,12 @@ export const NavigationBar = (props: NavbarProps) => {
               {menus.map((menu) => (
                 <NavMenu key={menu.label} label={menu.label} icon={menu.icon} items={menu.items} />
               ))}
+              <li>
+                <Link href='/alternating-care/expenses?view=months&filter=all' className={linkClass}>
+                  <Wallet size={16} aria-hidden className='opacity-70' />
+                  <span>{i18n.expenses}</span>
+                </Link>
+              </li>
               <li>
                 <Link href='/alternating-care/tasks' className={linkClass}>
                   <ListTodo size={16} aria-hidden className='opacity-70' />

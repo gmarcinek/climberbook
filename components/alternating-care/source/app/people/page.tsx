@@ -9,11 +9,12 @@ import { dateFormat } from '@components/Calendar/Calendar.helpers';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CARE_COLORS_QUERY_KEY,
+  CARE_COLOR_GAMUTS,
   CaregiverColors,
-  caregiverBackground,
+  DEFAULT_CARE_GAMUT,
   caregiverThemeColor,
+  gamutCareColor,
 } from '@utils/caregiverColors';
-import { colorBlueGreen700 } from '@utils/color';
 import { CareAvatarRole, useCareAvatars } from '@utils/useCareAvatars';
 import { CAREGIVER_ROLES, PARENT_ROLES } from '@utils/caregiverRoles';
 import {
@@ -125,13 +126,11 @@ const formatBirthDateInput = (value: string, isEnglish: boolean) => {
 };
 
 // Mirrors the calendar defaults of each theme (Timepage: teal / dark teal).
-const defaultCareColor = (subjectId: string, theme: string) => {
+const defaultCareColor = (subjectId: string, theme: string, caregiverIndex: number) => {
   if (theme === 'timepage') {
     return subjectId.startsWith('self:') ? '#009ca8' : '#00272a';
   }
-  return subjectId.startsWith('self:')
-    ? colorBlueGreen700
-    : caregiverBackground(subjectId);
+  return gamutCareColor(subjectId, caregiverIndex);
 };
 
 export default function PeoplePage() {
@@ -424,13 +423,19 @@ export default function PeoplePage() {
       : caregiverThemeColor(caregiver, theme);
 
   const previewColors = useMemo<CaregiverColors>(
-    () =>
-      Object.fromEntries(
+    () => {
+      let caregiverIndex = 0;
+      return Object.fromEntries(
         displayedCaregivers.flatMap((caregiver) => {
-          const color = careColorOf(caregiver);
+          const index = caregiverIndex;
+          if (caregiver.subjectId.startsWith('caregiver:')) caregiverIndex += 1;
+          const color =
+            careColorOf(caregiver) ??
+            (theme === 'timepage' ? null : gamutCareColor(caregiver.subjectId, index));
           return color ? [[caregiver.subjectId, color]] : [];
         })
-      ),
+      );
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [colorDrafts, displayedCaregivers, theme]
   );
@@ -490,6 +495,28 @@ export default function PeoplePage() {
           )
         );
     }, 400);
+  };
+
+  // Position of an extra (`caregiver:`) caregiver; it picks its default colour from the gamut.
+  const extraCaregivers = displayedCaregivers.filter((item) =>
+    item.subjectId.startsWith('caregiver:')
+  );
+  const caregiverIndexOf = (subjectId: string) => {
+    const index = extraCaregivers.findIndex((item) => item.subjectId === subjectId);
+    return index < 0 ? extraCaregivers.length : index;
+  };
+
+  // The default gamut in a non-Timepage theme is applied by resetting to the defaults.
+  const applyGamut = (colors: readonly string[]) => {
+    const isDefault = colors === DEFAULT_CARE_GAMUT && theme !== 'timepage';
+    displayedCaregivers.forEach((caregiver) => {
+      changeCareColor(
+        caregiver,
+        isDefault
+          ? null
+          : gamutCareColor(caregiver.subjectId, caregiverIndexOf(caregiver.subjectId), colors)
+      );
+    });
   };
 
   const [wards, setWards] = useState<CareWard[]>([]);
@@ -934,6 +961,49 @@ export default function PeoplePage() {
 
           <div className={`${styles.caregiversLayout} ${peopleStyles.personLayout}`}>
           <div className={styles.caregiversColumn}>
+          <div
+            className={peopleStyles.gamutPicker}
+            role='group'
+            aria-label={isEnglish ? 'Colour gamut' : 'Gama kolorów'}
+          >
+            <span>{isEnglish ? 'Colour gamut' : 'Gama kolorów'}</span>
+            {CARE_COLOR_GAMUTS.map((gamut) => {
+              const isActive =
+                displayedCaregivers.length > 0 &&
+                displayedCaregivers.every((caregiver) => {
+                  const index = caregiverIndexOf(caregiver.subjectId);
+                  const current =
+                    careColorOf(caregiver) ?? defaultCareColor(caregiver.subjectId, theme, index);
+                  return (
+                    current.toLowerCase() ===
+                    gamutCareColor(caregiver.subjectId, index, gamut.colors).toLowerCase()
+                  );
+                });
+              return (
+              <button
+                key={gamut.id}
+                type='button'
+                aria-pressed={isActive}
+                onClick={() => applyGamut(gamut.colors)}
+                title={
+                  isEnglish
+                    ? 'You, the other parent, then further caregivers'
+                    : 'Ty, drugi rodzic, potem kolejni opiekunowie'
+                }
+              >
+                <span className={peopleStyles.gamutSwatches} aria-hidden>
+                  {gamut.colors.map((color) => (
+                    <i key={color} style={{ background: color }} />
+                  ))}
+                </span>
+                {gamut.label}
+                {gamut.colors === DEFAULT_CARE_GAMUT && (
+                  <small>{isEnglish ? 'default' : 'domyślna'}</small>
+                )}
+              </button>
+              );
+            })}
+          </div>
           <div className={`${styles.avatarGrid} ${peopleStyles.personGrid}`}>
             {(isHydrated ? displayedCaregivers : []).map((caregiver) => {
               const avatarRole: CareAvatarRole =
@@ -959,7 +1029,8 @@ export default function PeoplePage() {
               const isOtherParent =
                 hasOtherParent && caregiver.subjectId === otherParentSubject;
               const careColor =
-                careColorOf(caregiver) ?? defaultCareColor(caregiver.subjectId, theme);
+                careColorOf(caregiver) ??
+                defaultCareColor(caregiver.subjectId, theme, caregiverIndexOf(caregiver.subjectId));
               const removePhotoLabel = isEnglish ? 'Remove photo' : 'Usuń zdjęcie';
               const removeCaregiverLabel = isEnglish
                 ? `Remove caregiver ${caregiver.name}`
@@ -1294,7 +1365,11 @@ export default function PeoplePage() {
                   {(() => {
                     const color =
                       newCaregiverColor ??
-                      defaultCareColor(`caregiver:${newCaregiverId}`, theme);
+                      defaultCareColor(
+                        `caregiver:${newCaregiverId}`,
+                        theme,
+                        extraCaregivers.length
+                      );
                     return (
                       <div className={styles.colorControl}>
                         <label className={styles.colorSwatch} style={{ background: color }}>

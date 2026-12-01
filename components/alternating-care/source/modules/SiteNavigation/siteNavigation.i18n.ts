@@ -34,6 +34,9 @@ export const siteNavigationI18n = {
     expenseHistory: 'Historia wydatków',
     recurringExpenses: 'Wydatki cykliczne',
     expenseAnalysis: 'Analiza wydatków',
+    expenseHistoryShort: 'Historia',
+    recurringExpensesShort: 'Cykle',
+    expenseAnalysisShort: 'Analiza',
   },
   en: {
     home: 'Start',
@@ -70,5 +73,8 @@ export const siteNavigationI18n = {
     expenseHistory: 'Expense history',
     recurringExpenses: 'Recurring expenses',
     expenseAnalysis: 'Expense analysis',
+    expenseHistoryShort: 'History',
+    recurringExpensesShort: 'Recurring',
+    expenseAnalysisShort: 'Analysis',
   },
 };
