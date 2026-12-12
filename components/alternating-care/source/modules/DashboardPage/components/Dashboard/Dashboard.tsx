@@ -65,7 +65,6 @@ import { SchoolDaySummary } from '../SchoolDaySummary/SchoolDaySummary';
 import { WardCalendarWidgets } from './WardCalendarWidgets';
 
 import { ScrollPane } from '@components/ScrollPane/ScrollPane';
-import { useBreakpoints } from '@utils/useBreakpoints';
 import { useCareWards } from '@utils/useCareWards';
 import { usePersistentState } from '@utils/usePersistentState';
 import { todoToEvent } from '@utils/todoToEvent';
@@ -97,6 +96,52 @@ const ADJUSTER_WIDTH = 11;
 const COMPACT_FORM_WIDTH = 320;
 const WIDE_FORM_WIDTH = 520;
 const MICRO_FORM_WIDTH = 50;
+// Below the preferred widths the side columns shrink instead of hiding; only
+// when even the minimum widths do not fit, the day plan goes first.
+const FITTED_CALENDAR_WIDTH = 300;
+const MIN_FITTED_PLAN_WIDTH = 320;
+const MIN_FITTED_FORM_WIDTH = 240;
+
+type SideColumn = { width: number; minimized: boolean };
+
+const fitSideColumns = (
+  plan: SideColumn,
+  form: SideColumn,
+  dashboardWidth: number
+) => {
+  const available =
+    dashboardWidth - ADJUSTER_WIDTH * 2 - FITTED_CALENDAR_WIDTH;
+  const total = plan.width + form.width;
+  if (!dashboardWidth || total <= available) {
+    return { plan: plan.width, form: form.width, isPlanHidden: false };
+  }
+  const minWidth = (column: SideColumn, min: number) =>
+    column.minimized ? column.width : Math.min(column.width, min);
+  const minPlan = minWidth(plan, MIN_FITTED_PLAN_WIDTH);
+  const minForm = minWidth(form, MIN_FITTED_FORM_WIDTH);
+
+  if (minPlan + minForm > available && !plan.minimized) {
+    const formSpace = dashboardWidth - ADJUSTER_WIDTH - FITTED_CALENDAR_WIDTH;
+    return {
+      plan: 0,
+      form: Math.max(minForm, Math.min(form.width, formSpace)),
+      isPlanHidden: true,
+    };
+  }
+
+  const fixed =
+    (plan.minimized ? plan.width : 0) + (form.minimized ? form.width : 0);
+  const scale = Math.max(0, available - fixed) / Math.max(1, total - fixed);
+  const fit = (column: SideColumn, min: number) =>
+    column.minimized
+      ? column.width
+      : Math.max(min, Math.floor(column.width * scale));
+  return {
+    plan: fit(plan, minPlan),
+    form: fit(form, minForm),
+    isPlanHidden: false,
+  };
+};
 
 // Keeps the minimized day plan mounted (its modal editor can still open) but out of layout.
 const HIDDEN_PLAN_STYLE: CSSProperties = {
@@ -122,8 +167,8 @@ export const Dashboard = (props: DashboardProps) => {
   const { wards } = useCareWards();
   const { getAvatar } = useCareAvatars();
   const userFirstName = user.name.trim().split(/\s+/)[0] || 'Moja';
-  const { is1280 } = useBreakpoints();
   const [isMobileLayout, setIsMobileLayout] = useState(false);
+  const [dashboardWidth, setDashboardWidth] = useState(0);
 
   const { groupId, startDate, endDate, searchParams } = useAppSearchParams();
   const router = useRouter();
@@ -160,6 +205,21 @@ export const Dashboard = (props: DashboardProps) => {
     false,
   );
   const layoutPlanWidth = isPlanMinimized ? MICRO_FORM_WIDTH : planWidth;
+  const fittedColumns = useMemo(
+    () =>
+      fitSideColumns(
+        { width: layoutPlanWidth, minimized: isPlanMinimized },
+        { width: layoutFormWidth, minimized: isWidgetsMinimized },
+        dashboardWidth
+      ),
+    [
+      dashboardWidth,
+      isPlanMinimized,
+      isWidgetsMinimized,
+      layoutFormWidth,
+      layoutPlanWidth,
+    ]
+  );
   // ?ward=<id> (from the mobile ward calendar widgets) selects that ward's
   // calendar once, like the ward shortcut in the calendar picker.
   const focusWardId = searchParams.get('ward');
@@ -193,7 +253,8 @@ export const Dashboard = (props: DashboardProps) => {
   const isCareEditActive =
     careEdit.isActive &&
     ((!isMobileLayout) || mobileView === 'calendar');
-  const isDayPlanVisible = is1280 && !isMobileLayout;
+  const isDayPlanVisible = !isMobileLayout;
+  const isPlanHidden = isDayPlanVisible && fittedColumns.isPlanHidden;
   // Without the calendar grid (mobile care/add views) there is no measurement
   // to wait for — release the events fetch right away.
   const isCalendarGridRendered = !isMobileLayout || mobileView === 'calendar';
@@ -209,6 +270,17 @@ export const Dashboard = (props: DashboardProps) => {
     },
     [loadMonth]
   );
+
+  useEffect(() => {
+    if (!isDayPlanVisible) return;
+    const dashboard = document.getElementById('dashboard');
+    if (!dashboard) return;
+    const update = () => setDashboardWidth(getDashboardWidth());
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(dashboard);
+    return () => observer.disconnect();
+  }, [isDayPlanVisible]);
 
   useEffect(() => {
     if (!isDayPlanVisible) return;
@@ -304,6 +376,7 @@ export const Dashboard = (props: DashboardProps) => {
 
   const dashboardClasses = classNames(styles.dashboard, {
     [styles.withDayPlan]: isDayPlanVisible,
+    [styles.planHidden]: isPlanHidden,
   });
 
   const handleLongPress = useCallback(() => {
@@ -703,7 +776,7 @@ export const Dashboard = (props: DashboardProps) => {
       events={filteredEvents}
       initialRange='week'
       selectedDates={selection}
-      planWidth={planWidth}
+      planWidth={isPlanMinimized ? planWidth : fittedColumns.plan}
       onChangeWidth={changePlanWidth}
       onMinimize={() => setIsPlanMinimized(true)}
       onDatesChange={(dates) => setSelection(new Set(dates))}
@@ -735,8 +808,8 @@ export const Dashboard = (props: DashboardProps) => {
       id='dashboard'
       style={
         {
-          '--form-width': `${layoutFormWidth}px`,
-          '--plan-width': `${layoutPlanWidth}px`,
+          '--form-width': `${fittedColumns.form}px`,
+          '--plan-width': `${fittedColumns.plan}px`,
         } as CSSProperties
       }
     >
@@ -1012,7 +1085,7 @@ export const Dashboard = (props: DashboardProps) => {
           </div>
         )}
 
-        {is1280 && !isMobileLayout && (
+        {!isMobileLayout && (
           <div className={styles.careStatsBar}>
             {careStats.rows.map((row, index) => (
               <Fragment key={row.subjectId}>
@@ -1040,12 +1113,9 @@ export const Dashboard = (props: DashboardProps) => {
         )}
       </div>
 
-      {!isDayPlanVisible && !isMobileLayout && (
-        <div style={HIDDEN_PLAN_STYLE}>{dayPlanPanel}</div>
-      )}
-
       {isDayPlanVisible && (
         <>
+          {!isPlanHidden && (
           <div
             className={`${styles.columnAdjuster} ${styles.planAdjuster}`}
             role='separator'
@@ -1083,7 +1153,8 @@ export const Dashboard = (props: DashboardProps) => {
               }
             }}
           />
-          {isPlanMinimized && (
+          )}
+          {isPlanMinimized && !isPlanHidden && (
             <div className={`${styles.dayPlanContainer} ${styles.microBar}`}>
               <button
                 type="button"
@@ -1109,7 +1180,9 @@ export const Dashboard = (props: DashboardProps) => {
           )}
           <div
             className={styles.dayPlanContainer}
-            style={isPlanMinimized ? HIDDEN_PLAN_STYLE : undefined}
+            style={
+              isPlanMinimized || isPlanHidden ? HIDDEN_PLAN_STYLE : undefined
+            }
           >
             {dayPlanPanel}
           </div>

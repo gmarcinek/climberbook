@@ -7,12 +7,14 @@ Aplikacja Next.js do prowadzenia dziennika wspinaczkowego. Wszystkie dane UI są
 1. `npm install`
 2. Uruchom bazę: `docker compose up db -d`.
 3. Uruchom migracje: `npm run db:migrate`.
-4. Uruchom `npm run dev`.
-5. Otwórz `http://localhost:3000`.
+4. Uruchom `npm run dev` (Opieka naprzemienna: FastAPI + Vite) albo `npm run dev:next` (Next.js).
+5. Otwórz `http://localhost:5173/alternating-care` (Opieka) lub `http://localhost:3000` (Next.js).
 
-`npm run dev` uruchamia Next.js bezpośrednio na komputerze. `.env.local` wskazuje wtedy `POSTGRES_HOST=localhost`, czyli PostgreSQL wystawiony przez lokalny Docker. Produkcja nie używa tego skryptu: kontener uruchamia `node server.js` z własnymi Environment variables oraz Secrets.
+`npm run dev` uruchamia `scripts/care-dev.mjs`: API Opieki (`care/api`, FastAPI na `:8000`, logowanie w trybie `dev` jako najstarszy użytkownik `care.users`) oraz front (`care/web`, Vite na `:5173`) z hot reloadem. Dane bazy (`POSTGRES_*`) bierze z `.env.local`/`.env`, host zawsze `localhost`. Ctrl+C zatrzymuje oba procesy. Szczegóły w [care/README.md](care/README.md).
 
-Lokalny UI używa API PostgreSQL i bazy Docker na `localhost:5432`. Dane Google OAuth są w `.env`; Google Cloud musi dopuszczać redirect URI `http://localhost:3000/api/auth/callback/google`. Docker Compose używa `.env` oraz hosta `db` wewnątrz swojej sieci, natomiast `.env.local` nadpisuje ten host na `localhost` wyłącznie dla aplikacji uruchomionej bezpośrednio przez `npm run dev`.
+`npm run dev:next` uruchamia Next.js bezpośrednio na komputerze. `.env.local` wskazuje wtedy `POSTGRES_HOST=localhost`, czyli PostgreSQL wystawiony przez lokalny Docker. Produkcja nie używa tego skryptu: kontener uruchamia `node server.js` z własnymi Environment variables oraz Secrets.
+
+Lokalny UI używa API PostgreSQL i bazy Docker na `localhost:5432`. Dane Google OAuth są w `.env`; Google Cloud musi dopuszczać redirect URI `http://localhost:3000/api/auth/callback/google`. Docker Compose używa `.env` oraz hosta `db` wewnątrz swojej sieci, natomiast `.env.local` nadpisuje ten host na `localhost` wyłącznie dla aplikacji uruchomionej bezpośrednio przez `npm run dev:next`.
 
 `npm run db:migrate`, `npm run db:status` i `npm run db:rollback:last` zawsze dotyczą lokalnego Dockera. Produkcję migruje osobny job wdrożeniowy uruchamiany w Azure z sekretem bazy produkcyjnej; projekt nie udostępnia skryptu, który uruchamia migracje produkcyjne z lokalnego komputera.
 

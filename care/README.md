@@ -32,6 +32,9 @@ Locally `CARE_AUTH_MODE=dev`: every request acts as `CARE_DEV_USER_ID` or, if un
 
 Requires the docker compose `db` with migrations applied (`npm run db:migrate` in the repo root).
 
+Shortcut: `npm run dev` in the repo root or in `care/web` starts both (API on :8000, SPA on
+http://localhost:5173/alternating-care) with dev auth and `POSTGRES_*` from the root `.env.local`/`.env`.
+Manually:
 ```powershell
 # API on :8000. "dev" auth: every request acts as CARE_DEV_USER_ID or the oldest care.users row.
 cd care/api
@@ -40,10 +43,10 @@ $env:CARE_AUTH_MODE = "dev"
 $env:POSTGRES_PASSWORD = "CbLocal2026!"
 python -m uv run uvicorn app.main:app --reload --port 8000
 
-# SPA on :5173, proxying /api and /auth to the API.
+# SPA only on :5173, proxying /api and /auth to the API (CARE_API_URL, default :8000).
 cd care/web
 npm ci
-npm run dev
+npm run dev:web
 ```
 
 To try the real Entra login locally, set `CARE_AUTH_MODE=oidc`, the `ENTRA_CARE_*` variables and
