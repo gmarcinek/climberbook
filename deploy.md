@@ -11,7 +11,7 @@ W skrócie
 9. deploy
 10. wywal z acr stare images
 
-Opieka naprzemienna (`alternatingcare`, FastAPI + Vite) ma osobny obraz i App Service — deploy opisany w `care/README.md` (sekcja *Production → Deploy*).
+Opieka naprzemienna (`alternatingcare`, FastAPI + Vite) ma osobny obraz i App Service — kod, deploy i migracje schematu `care` są w osobnym repozytorium: https://dev.azure.com/grzegorzmarcinek/alternatingcare (README, sekcja *Production → Deploy*).
 
 ````md
 # Climberbook: build i deploy obrazu do Azure
@@ -129,18 +129,15 @@ Następnie zastosuj migracje:
 
 ```bash
 docker compose --env-file .env.azure run --no-deps --rm liquibase update
-docker compose --env-file .env.azure run --no-deps --rm liquibase-care update
 ```
 
-`liquibase-care` stosuje changelog Opieki naprzemiennej (`care/db`) i trzyma
-jego historię w schemacie `care`. Uruchamiaj go zawsze po głównym changelogu,
-bo schemat `care` tworzy migracja `058-move-care-to-own-schema`.
+Schemat `care` (Opieka naprzemienna) migruje repozytorium `alternatingcare`; ten changelog
+go nie zmienia (poza historyczną migracją `058-move-care-to-own-schema`).
 
 Po migracji status nie powinien wskazywać zmian oczekujących:
 
 ```bash
 docker compose --env-file .env.azure run --no-deps --rm liquibase status --verbose
-docker compose --env-file .env.azure run --no-deps --rm liquibase-care status --verbose
 ```
 
 Jeżeli tymczasowo dodasz adres do firewalla Azure PostgreSQL, usuń tę regułę po
@@ -254,9 +251,7 @@ docker push "$ACR_HOST/$IMAGE:latest"
 
 docker compose --env-file .env.azure run --no-deps --rm liquibase status --verbose
 docker compose --env-file .env.azure run --no-deps --rm liquibase update
-docker compose --env-file .env.azure run --no-deps --rm liquibase-care update
 docker compose --env-file .env.azure run --no-deps --rm liquibase status --verbose
-docker compose --env-file .env.azure run --no-deps --rm liquibase-care status --verbose
 
 az webapp config container set \
   --resource-group "$RESOURCE_GROUP" \

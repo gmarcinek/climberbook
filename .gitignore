@@ -12,11 +12,6 @@ climberbook-logs/
 .env.azure
 !.env.example
 !.env.*.example
-# Parity golden outputs contain real care data
-care/parity/.golden/
-care/api/.venv/
-care/web/node_modules/
-care/web/dist/
 
 # Python
 __pycache__/

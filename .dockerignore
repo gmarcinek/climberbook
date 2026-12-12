@@ -13,6 +13,3 @@ tsconfig.tsbuildinfo
 log
 climberbook-logs
 **/node_modules
-care/api/.venv
-care/web/dist
-care/parity/.golden

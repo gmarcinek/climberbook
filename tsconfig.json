@@ -28,5 +28,5 @@
     ".next/types/**/*.ts",
     "next-env.d.ts"
   ],
-  "exclude": ["node_modules", "care"]
+  "exclude": ["node_modules"]
 }

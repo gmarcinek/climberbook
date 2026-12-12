@@ -7,14 +7,12 @@ Aplikacja Next.js do prowadzenia dziennika wspinaczkowego. Wszystkie dane UI są
 1. `npm install`
 2. Uruchom bazę: `docker compose up db -d`.
 3. Uruchom migracje: `npm run db:migrate`.
-4. Uruchom `npm run dev` (Opieka naprzemienna: FastAPI + Vite) albo `npm run dev:next` (Next.js).
-5. Otwórz `http://localhost:5173/alternating-care` (Opieka) lub `http://localhost:3000` (Next.js).
+4. Uruchom `npm run dev`.
+5. Otwórz `http://localhost:3000`.
 
-`npm run dev` uruchamia `scripts/care-dev.mjs`: API Opieki (`care/api`, FastAPI na `:8000`, logowanie w trybie `dev` jako najstarszy użytkownik `care.users`) oraz front (`care/web`, Vite na `:5173`) z hot reloadem. Dane bazy (`POSTGRES_*`) bierze z `.env.local`/`.env`, host zawsze `localhost`. Ctrl+C zatrzymuje oba procesy. Szczegóły w [care/README.md](care/README.md).
+`npm run dev` uruchamia Next.js bezpośrednio na komputerze. `.env.local` wskazuje wtedy `POSTGRES_HOST=localhost`, czyli PostgreSQL wystawiony przez lokalny Docker. Produkcja nie używa tego skryptu: kontener uruchamia `node server.js` z własnymi Environment variables oraz Secrets.
 
-`npm run dev:next` uruchamia Next.js bezpośrednio na komputerze. `.env.local` wskazuje wtedy `POSTGRES_HOST=localhost`, czyli PostgreSQL wystawiony przez lokalny Docker. Produkcja nie używa tego skryptu: kontener uruchamia `node server.js` z własnymi Environment variables oraz Secrets.
-
-Lokalny UI używa API PostgreSQL i bazy Docker na `localhost:5432`. Dane Google OAuth są w `.env`; Google Cloud musi dopuszczać redirect URI `http://localhost:3000/api/auth/callback/google`. Docker Compose używa `.env` oraz hosta `db` wewnątrz swojej sieci, natomiast `.env.local` nadpisuje ten host na `localhost` wyłącznie dla aplikacji uruchomionej bezpośrednio przez `npm run dev:next`.
+Lokalny UI używa API PostgreSQL i bazy Docker na `localhost:5432`. Dane Google OAuth są w `.env`; Google Cloud musi dopuszczać redirect URI `http://localhost:3000/api/auth/callback/google`. Docker Compose używa `.env` oraz hosta `db` wewnątrz swojej sieci, natomiast `.env.local` nadpisuje ten host na `localhost` wyłącznie dla aplikacji uruchomionej bezpośrednio przez `npm run dev`.
 
 `npm run db:migrate`, `npm run db:status` i `npm run db:rollback:last` zawsze dotyczą lokalnego Dockera. Produkcję migruje osobny job wdrożeniowy uruchamiany w Azure z sekretem bazy produkcyjnej; projekt nie udostępnia skryptu, który uruchamia migracje produkcyjne z lokalnego komputera.
 
@@ -154,7 +152,7 @@ values (
 
 Changelogi są w `db/changelog`. Nowe zmiany dopisuj jako kolejne pliki w `db/changelog/changes` i dołączaj je w `db/changelog/db.changelog-master.yaml`. Dla Azure można użyć tego samego mechanizmu; przy `POSTGRES_AUTH_MODE=entra` migracje uruchamiaj użytkownikiem migracyjnym/adminem albo przekaż token Entra jako hasło dla połączenia JDBC.
 
-Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) jest osobną aplikacją w `care/` (FastAPI + Vite, produkcja: https://alternatingcare.azurewebsites.net). Next.js zawiera już tylko trening i przekierowuje `/`, `/alternating-care/*` oraz `/settings` (`next.config.ts`). Opieka ma własny schemat `care`, tabelę `care.users` i rolę `care_app` (na produkcji ma ją tylko rola `alternatingcare`; `climberbook_app` nie ma dostępu do `care`). Jej migracje dopisuj w `care/db/db.changelog-care.yaml` (serwis `liquibase-care`, historia w `care.databasechangelog`), a w SQL-u zawsze kwalifikuj tabele schematem `care.`. Next.js nie może importować kodu z `care/` i odwrotnie — pilnuje tego `tests/app-boundaries.test.mjs`.
+Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) jest osobną aplikacją w osobnym repozytorium: https://dev.azure.com/grzegorzmarcinek/alternatingcare (FastAPI + Vite, produkcja: https://alternatingcare.azurewebsites.net). Next.js zawiera już tylko trening i przekierowuje `/`, `/alternating-care/*` oraz `/settings` (`next.config.ts`). Do czasu S4 obie aplikacje korzystają z tej samej bazy: Opieka ma w niej schemat `care` z rolą `care_app` (na produkcji ma ją tylko rola `alternatingcare`; `climberbook_app` nie ma dostępu do `care`), a jego migracje są w repozytorium `alternatingcare`. Ten changelog nie dotyka schematu `care`; `tests/app-boundaries.test.mjs` pilnuje, żeby kod Opieki nie wrócił do Nexta.
 
 ## Główne moduły
 

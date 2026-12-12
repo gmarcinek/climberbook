@@ -3,14 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/care-dev.mjs",
-    "dev:next": "next dev --turbopack",
-    "dev:next:webpack": "next dev",
+    "dev": "next dev --turbopack",
+    "dev:webpack": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
     "test:postgres:experimental": "node --test tests/experimental-postgres-api.test.mjs",
-    "db:migrate": "docker compose run --rm liquibase && docker compose run --no-deps --rm liquibase-care",
+    "db:migrate": "docker compose run --rm liquibase",
     "db:rollback:last": "docker compose --profile migration run --rm liquibase rollbackCount 1",
     "db:status": "docker compose --profile migration run --rm liquibase status --verbose"
   },
