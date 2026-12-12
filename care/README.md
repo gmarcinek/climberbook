@@ -70,21 +70,38 @@ care user id; tokens never reach the browser. Accounts are matched by the immuta
 (`care.users.entra_oid`). The first sign-in links an existing account with the same e-mail once;
 unknown accounts are refused unless `CARE_ALLOW_SIGNUP=true`.
 
-## Cutover checklist (not done yet)
+## Production
 
-1. **Entra (tenant climberbookid):** register a web app `alternating-care` with redirect URIs
-   `https://<care-host>/auth/callback` (and `http://localhost:5173/auth/callback`), front-channel
-   logout `https://<care-host>/login`, a client secret; user flow *sign-in only* (no self-service
-   sign-up), e-mail OTP / MFA; add the app to the user flow.
-2. **Database:** create an Entra principal for the new app's managed identity and grant it only
-   `care_app` (`select * from pgaadauth_create_principal('<identity-name>', false, false);`
-   `grant care_app to "<identity-name>";`), then apply `care-001` with `liquibase-care update`.
-3. **Azure:** web app on the existing plan with image `acrgmarcinek.azurecr.io/alternating-care:<v>`
-   (`docker build -f care/Dockerfile -t alternating-care .`), `AcrPull` for its identity, settings:
-   `CARE_PUBLIC_URL`, `CARE_SESSION_SECRET` (random, Key Vault), `ENTRA_CARE_OPENID_CONFIGURATION_URL`,
-   `ENTRA_CARE_CLIENT_ID`, `ENTRA_CARE_CLIENT_SECRET`, `POSTGRES_HOST/DB/USER`,
-   `POSTGRES_AUTH_MODE=entra`, `POSTGRES_SSLMODE=require`; subdomain + managed certificate.
-4. **Next.js:** redirect `/alternating-care/*`, `/settings` and the lobby `/` to the care host
-   (`/` → `/trening`), delete the care/platform routes and components, `ensureCareUser`
-   (`lib/server/care-actor.ts`), and `revoke care_app from climberbook_app`.
+| | |
+|---|---|
+| App Service | `alternatingcare` (rg `rm_gmarcinek`, plan `plan-climberbook`), https://alternatingcare.azurewebsites.net |
+| Image | `acrgmarcinek.azurecr.io/alternatingcare:<semver>`, pulled with the app's managed identity (`AcrPull`) |
+| Secrets | Key Vault `kv-alternatingcare` (RBAC): `care-session-secret`, `entra-care-client-secret` (expires 2028-12), referenced from app settings |
+| Database | `climberbook` flexible server, schema `care`; the app's managed identity logs in as Entra role `alternatingcare` (member of `care_app` only) |
+| Entra | tenant `climberbookid`, app registration `alternatingcare` (client id `3880d00f-06e9-42b5-8ee6-5ea7ff337932`), user flow `alternatingcare-signin` (e-mail OTP, no self-service sign-up) |
+| App roles | `alternatingCareUser`, `alternatingCareCognitiveServicesUser` (for upcoming AI features); assign in Enterprise applications → alternatingcare → Users and groups |
+
+New users: create the customer account in the tenant (or let them sign up through another flow), then
+add their e-mail to `care.users`; the first Entra sign-in links the account by e-mail and stores its `oid`.
+
+### Deploy
+
+```powershell
+# image built in ACR (no local Docker needed); bump the version
+az acr build -r acrgmarcinek -t alternatingcare:<version> -f care/Dockerfile .
+az webapp config container set -g rm_gmarcinek -n alternatingcare --container-image-name acrgmarcinek.azurecr.io/alternatingcare:<version>
+# care migrations (temporary firewall rule for your IP, removed afterwards)
+docker compose --env-file .env.azure run --no-deps --rm liquibase-care update
+```
+
+Checks: `/api/health`, `/api/db/health`, `/auth/login` redirects to `climberbookid.ciamlogin.com`.
+
+## Cutover checklist
+
+1. ~~Entra app registration, sign-in-only user flow, app roles.~~ Done.
+2. ~~Database principal `alternatingcare` with `care_app`, `care-001` applied.~~ Done.
+3. ~~Web app, Key Vault, settings, image `alternatingcare:0.1.0`.~~ Done.
+4. **Next.js (after a successful real sign-in):** redirect `/alternating-care/*`, `/settings` and the
+   lobby `/` to the care host (`/` → `/trening`), delete the care/platform routes and components,
+   `ensureCareUser` (`lib/server/care-actor.ts`), and `revoke care_app from climberbook_app`.
 5. Rollback until step 4: point users back to the Next.js routes; both apps use the same schema.

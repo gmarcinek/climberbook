@@ -11,6 +11,8 @@ W skrócie
 9. deploy
 10. wywal z acr stare images
 
+Opieka naprzemienna (`alternatingcare`, FastAPI + Vite) ma osobny obraz i App Service — deploy opisany w `care/README.md` (sekcja *Production → Deploy*).
+
 ````md
 # Climberbook: build i deploy obrazu do Azure
 
