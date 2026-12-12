@@ -1,5 +1,9 @@
 # Parity tests (Next.js → FastAPI)
 
+> **Historical.** The Next.js care route handlers were removed after the cutover (Next.js 0.2.87).
+> To capture new golden files, run `capture.mts` from a checkout of commit `3a1dbe69` (last one with
+> `app/api/care`); `test_parity.py` keeps working against existing `.golden` files.
+
 Each file in `sequences/` is a list of HTTP steps. `capture.mts` runs them against the **Next.js**
 route handlers and stores the responses in `.golden/` (git-ignored: it contains real data);
 `care/api/tests/test_parity.py` runs the same steps against **FastAPI** and compares.

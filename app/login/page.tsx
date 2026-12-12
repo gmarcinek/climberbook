@@ -40,7 +40,7 @@ export default function LoginPage() {
     const result = await signIn("credentials", {
       email: formData.get("email"),
       password: formData.get("password"),
-      callbackUrl: "/",
+      callbackUrl: "/trening",
       redirect: false,
     });
     setIsSubmitting(false);
@@ -119,7 +119,7 @@ export default function LoginPage() {
               key={provider.id}
               type="button"
               onClick={() =>
-                void signIn(provider.id, { callbackUrl: "/" })
+                void signIn(provider.id, { callbackUrl: "/trening" })
               }
               style={{
                 minHeight: "44px",

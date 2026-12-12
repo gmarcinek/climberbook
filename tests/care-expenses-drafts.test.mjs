@@ -4,7 +4,7 @@ import ts from "typescript";
 import fs from "node:fs";
 
 const source = fs.readFileSync(
-  "components/alternating-care/source/utils/careExpenses.ts",
+  "care/web/src/care/utils/careExpenses.ts",
   "utf8",
 );
 const output = ts.transpileModule(source, {

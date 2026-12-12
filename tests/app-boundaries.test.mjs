@@ -1,23 +1,13 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { test } from "node:test";
 
-// Training (Climberbook) and Alternating Care (with its platform shell) are being split into
-// separate apps. Neither side may import the other; shared host code may import neither.
+// The Next.js app is training-only; alternating care (with its platform shell) lives in care/
+// (FastAPI + Vite). Neither may import the other.
 const root = resolve(import.meta.dirname, "..");
 
 const zones = {
-  care: [
-    "components/alternating-care",
-    "components/platform",
-    "app/(care)",
-    "app/alternating-care",
-    "app/api/care",
-    "app/api/alternating-care",
-    "app/api/platform",
-    /^lib\/server\/(care|platform)-/,
-  ],
   training: [
     "components/climberbook",
     "components/training-calendar",
@@ -29,13 +19,12 @@ const zones = {
     /^lib\/[^/]+\.ts$/,
     "lib/i18n",
   ],
-  shared: ["components/shared"],
+  care: [/^care\//],
 };
 
 const forbidden = {
-  care: ["training"],
   training: ["care"],
-  shared: ["care", "training"],
+  care: ["training"],
 };
 
 function toPosix(path) {
@@ -72,7 +61,7 @@ function resolveSpecifier(file, specifier) {
   return null;
 }
 
-test("training, care and shared code do not import each other", () => {
+test("training code does not import care code", () => {
   const importPattern = /(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
   const violations = [];
 
@@ -92,6 +81,19 @@ test("training, care and shared code do not import each other", () => {
   }
 
   assert.deepEqual(violations, []);
+});
+
+test("the Next.js app holds no alternating care or platform code", () => {
+  const removed = [
+    "components/alternating-care",
+    "components/platform",
+    "app/(care)",
+    "app/alternating-care",
+    "app/api/care",
+    "app/api/alternating-care",
+    "app/api/platform",
+  ].filter((path) => existsSync(join(root, path)));
+  assert.deepEqual(removed, []);
 });
 
 test("the standalone care web app only imports from its own src", () => {

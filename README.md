@@ -154,7 +154,7 @@ values (
 
 Changelogi są w `db/changelog`. Nowe zmiany dopisuj jako kolejne pliki w `db/changelog/changes` i dołączaj je w `db/changelog/db.changelog-master.yaml`. Dla Azure można użyć tego samego mechanizmu; przy `POSTGRES_AUTH_MODE=entra` migracje uruchamiaj użytkownikiem migracyjnym/adminem albo przekaż token Entra jako hasło dla połączenia JDBC.
 
-Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) ma własny schemat `care`, tabelę `care.users` i rolę `care_app`. Jej migracje dopisuj w `care/db/db.changelog-care.yaml` (serwis `liquibase-care`, historia w `care.databasechangelog`), a w SQL-u zawsze kwalifikuj tabele schematem `care.`. Kod Opieki nie może importować kodu treningu i odwrotnie — pilnuje tego `tests/app-boundaries.test.mjs`.
+Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) jest osobną aplikacją w `care/` (FastAPI + Vite, produkcja: https://alternatingcare.azurewebsites.net). Next.js zawiera już tylko trening i przekierowuje `/`, `/alternating-care/*` oraz `/settings` (`next.config.ts`). Opieka ma własny schemat `care`, tabelę `care.users` i rolę `care_app` (na produkcji ma ją tylko rola `alternatingcare`; `climberbook_app` nie ma dostępu do `care`). Jej migracje dopisuj w `care/db/db.changelog-care.yaml` (serwis `liquibase-care`, historia w `care.databasechangelog`), a w SQL-u zawsze kwalifikuj tabele schematem `care.`. Next.js nie może importować kodu z `care/` i odwrotnie — pilnuje tego `tests/app-boundaries.test.mjs`.
 
 ## Główne moduły
 

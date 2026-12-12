@@ -12,8 +12,8 @@ const load = (path, stubs = {}) => {
   return module.exports;
 };
 
-const careGroups = load("components/alternating-care/source/utils/careGroups.ts");
-const { careLane, careTurns } = load("components/alternating-care/source/utils/carePlanTimeline.ts", {
+const careGroups = load("care/web/src/care/utils/careGroups.ts");
+const { careLane, careTurns } = load("care/web/src/care/utils/carePlanTimeline.ts", {
   "./careGroups": careGroups,
 });
 

@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 const source = fs.readFileSync(
-  "components/alternating-care/source/api/db/import/useImportEvents.ts",
+  "care/web/src/care/api/db/import/useImportEvents.ts",
   "utf8",
 );
 const output = ts.transpileModule(source, {

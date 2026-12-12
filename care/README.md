@@ -98,10 +98,10 @@ Checks: `/api/health`, `/api/db/health`, `/auth/login` redirects to `climberbook
 
 ## Cutover checklist
 
-1. ~~Entra app registration, sign-in-only user flow, app roles.~~ Done.
-2. ~~Database principal `alternatingcare` with `care_app`, `care-001` applied.~~ Done.
-3. ~~Web app, Key Vault, settings, image `alternatingcare:0.1.0`.~~ Done.
-4. **Next.js (after a successful real sign-in):** redirect `/alternating-care/*`, `/settings` and the
-   lobby `/` to the care host (`/` → `/trening`), delete the care/platform routes and components,
-   `ensureCareUser` (`lib/server/care-actor.ts`), and `revoke care_app from climberbook_app`.
-5. Rollback until step 4: point users back to the Next.js routes; both apps use the same schema.
+Done (2026-12): Entra app + sign-in-only flow + app roles, DB principal `alternatingcare` with
+`care_app`, `care-001`, web app + Key Vault, and Next.js 0.2.87 which only redirects
+(`/` → `/trening`, `/alternating-care/*` and `/settings` → this app), holds no care/platform code
+any more, and whose `climberbook_app` role no longer has `care_app`.
+
+Rollback: redeploy Next.js `0.2.86` and `grant care_app to climberbook_app` (both apps share the
+`care` schema until S4 moves it to its own database).

@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+// Alternating care (and its platform lobby/settings) moved to a standalone app.
+const careAppUrl = (
+  process.env.CARE_APP_URL ?? "https://alternatingcare.azurewebsites.net"
+).replace(/\/$/, "");
+
 const nextConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
@@ -7,6 +12,17 @@ const nextConfig: NextConfig = {
   // both deprecation warnings flood the dev log on every compile.
   sassOptions: {
     silenceDeprecations: ["import", "legacy-js-api"],
+  },
+  async redirects() {
+    return [
+      { source: "/", destination: "/trening", permanent: false },
+      {
+        source: "/alternating-care/:path*",
+        destination: `${careAppUrl}/alternating-care/:path*`,
+        permanent: false,
+      },
+      { source: "/settings", destination: `${careAppUrl}/settings`, permanent: false },
+    ];
   },
   async rewrites() {
     return [

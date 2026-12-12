@@ -52,7 +52,7 @@ export default function RegistrationPage() {
       const loginResult = await signIn("credentials", {
         email: formData.get("email"),
         password,
-        callbackUrl: "/",
+        callbackUrl: "/trening",
         redirect: false,
       });
       if (loginResult?.error) {
