@@ -47,6 +47,7 @@ import { SharingConfigWidget } from "./SharingConfigWidget";
 import { TeamRosterSettingsWidget } from "./TeamRosterSettingsWidget";
 import { LayoutMaxWidthContent } from "@/components/climberbook/layout/LayoutMaxWidthContent";
 import styles from "./SettingsAssembly.module.css";
+import { ThemeSelector } from "@/components/climberbook/providers/ThemeSelector";
 import type {
   AthleteFormDraft,
   ModuleMeta,
@@ -314,6 +315,7 @@ export function SettingsAssembly(props: SettingsAssemblyProps) {
                   <p style={moduleEyebrowStyle}>WYGLĄD</p>
                   <h2 style={sectionTitleStyle}>Motyw aplikacji</h2>
                 </div>
+                <ThemeSelector />
               </Panel>
               <div className={styles.profileMetrics}>
                 <ProfileMetricsWidget

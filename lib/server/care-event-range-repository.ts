@@ -234,7 +234,7 @@ async function listRangeRows(
   const query = `
     select id, group_id, start_date, end_date, event_type, issuer, name,
       description, style, created_at, updated_at
-    from care_event_ranges
+    from care.care_event_ranges
     where owner_user_id = $1
       and ($2::text is null or group_id = $2)
       and ($3::text is null or event_type = $3)
@@ -284,7 +284,7 @@ export async function createCareEventsFromProjection(
     const groupIds = [...new Set(ranges.map((range) => range.groupId))];
     for (const groupId of groupIds) {
       await client.query(
-        "delete from care_event_ranges where owner_user_id = $1 and group_id = $2",
+        "delete from care.care_event_ranges where owner_user_id = $1 and group_id = $2",
         [ownerUserId, groupId],
       );
     }
@@ -292,7 +292,7 @@ export async function createCareEventsFromProjection(
     for (const range of ranges) {
       await client.query(
         `
-          insert into care_event_ranges (
+          insert into care.care_event_ranges (
             id, owner_user_id, group_id, start_date, end_date, event_type,
             issuer, name, description, style
           )
@@ -358,7 +358,7 @@ export async function toggleCareEventDates(
     }
 
     await client.query(
-      "delete from care_event_ranges where owner_user_id = $1 and group_id = $2",
+      "delete from care.care_event_ranges where owner_user_id = $1 and group_id = $2",
       [ownerUserId, groupId],
     );
 
@@ -372,7 +372,7 @@ export async function toggleCareEventDates(
     for (const range of replacement) {
       await client.query(
         `
-          insert into care_event_ranges (
+          insert into care.care_event_ranges (
             id, owner_user_id, group_id, start_date, end_date, event_type,
             issuer, name, description, style
           )
@@ -418,7 +418,7 @@ export async function deleteProjectedCareEvent(
       `
         select id, group_id, start_date, end_date, event_type, issuer, name,
           description, style, created_at, updated_at
-        from care_event_ranges
+        from care.care_event_ranges
         where owner_user_id = $1 and id = $2
           and start_date <= $3::date and end_date > $3::date
         for update
@@ -430,11 +430,11 @@ export async function deleteProjectedCareEvent(
       throw new CareEventValidationError("Nie znaleziono wydarzenia.");
     }
 
-    await client.query("delete from care_event_ranges where id = $1", [rangeId]);
+    await client.query("delete from care.care_event_ranges where id = $1", [rangeId]);
     if (row.start_date < date) {
       await client.query(
         `
-          insert into care_event_ranges (
+          insert into care.care_event_ranges (
             id, owner_user_id, group_id, start_date, end_date, event_type,
             issuer, name, description, style, created_at
           )
@@ -459,7 +459,7 @@ export async function deleteProjectedCareEvent(
     if (nextDate < row.end_date) {
       await client.query(
         `
-          insert into care_event_ranges (
+          insert into care.care_event_ranges (
             id, owner_user_id, group_id, start_date, end_date, event_type,
             issuer, name, description, style, created_at
           )
@@ -511,7 +511,7 @@ async function rowsOverlapping(
     `
       select id, group_id, start_date, end_date, event_type, issuer, name,
         description, style, created_at, updated_at
-      from care_event_ranges
+      from care.care_event_ranges
       where owner_user_id = $1
         and (group_id = 'ALTERNATING' or group_id like 'CARE:%')
         and start_date < $3::date
@@ -538,7 +538,7 @@ export async function applyCareAssignments(
 ) {
   if (!assignments.length) return;
   const wardResult = await client.query<{ id: string }>(
-    "select id from care_wards where owner_user_id = $1",
+    "select id from care.care_wards where owner_user_id = $1",
     [ownerUserId],
   );
   const wardIds = wardResult.rows.map((row) => row.id);
@@ -639,7 +639,7 @@ export async function applyCareAssignments(
   }
 
   for (const row of rows) {
-    await client.query("delete from care_event_ranges where id = $1", [row.id]);
+    await client.query("delete from care.care_event_ranges where id = $1", [row.id]);
   }
   const events: StoredEvent[] = [];
   for (const [date, day] of days) {
@@ -649,7 +649,7 @@ export async function applyCareAssignments(
   for (const range of rowsForEvents(events)) {
     await client.query(
       `
-        insert into care_event_ranges (
+        insert into care.care_event_ranges (
           id, owner_user_id, group_id, start_date, end_date, event_type,
           issuer, name, description, style
         )
@@ -687,7 +687,7 @@ export async function splitSharedCareToWards(
   `;
   await client.query(
     `
-      insert into care_event_ranges (
+      insert into care.care_event_ranges (
         id, owner_user_id, group_id, start_date, end_date, event_type,
         issuer, name, description, style
       )
@@ -696,13 +696,13 @@ export async function splitSharedCareToWards(
         (case when group_id = 'ALTERNATING' then 'CARE:self:' || owner_user_id
           else group_id end) || '~' || ward.id,
         start_date, end_date, event_type, issuer, name, description, style
-      from care_event_ranges
+      from care.care_event_ranges
       cross join unnest($2::text[]) as ward(id)
       where ${sharedFilter}
     `,
     [ownerUserId, wardIds],
   );
-  await client.query(`delete from care_event_ranges where ${sharedFilter}`, [
+  await client.query(`delete from care.care_event_ranges where ${sharedFilter}`, [
     ownerUserId,
   ]);
 }
@@ -777,7 +777,7 @@ async function cutCareRanges(
     `
       select id, group_id, start_date, end_date, event_type, issuer, name,
         description, style, created_at, updated_at
-      from care_event_ranges
+      from care.care_event_ranges
       where owner_user_id = $1
         and (group_id = 'ALTERNATING' or group_id like 'CARE:%')
         and start_date < $3::date
@@ -787,7 +787,7 @@ async function cutCareRanges(
     [ownerUserId, start, endExclusive],
   );
   for (const row of overlaps.rows) {
-    await client.query("delete from care_event_ranges where id = $1", [row.id]);
+    await client.query("delete from care.care_event_ranges where id = $1", [row.id]);
     const remainders = [
       row.start_date < start ? { start: row.start_date, end: start } : null,
       row.end_date > endExclusive
@@ -798,7 +798,7 @@ async function cutCareRanges(
       if (!remainder) continue;
       await client.query(
         `
-          insert into care_event_ranges (
+          insert into care.care_event_ranges (
             id, owner_user_id, group_id, start_date, end_date, event_type,
             issuer, name, description, style, created_at
           )

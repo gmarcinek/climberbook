@@ -3,7 +3,7 @@ import {
   CareEventValidationError,
   type CareAssignment,
 } from '@/lib/server/care-event-range-repository';
-import { getExperimentalActorId } from '@/lib/server/experimental-actor';
+import { getCareActorId } from '@/lib/server/care-actor';
 import { queryPostgres, withPostgresTransaction } from '@/lib/server/postgres';
 import { caregiverBackground } from '@utils/caregiverColors';
 
@@ -23,7 +23,7 @@ const addDays = (date: string, amount: number) => {
 };
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
   const result = await queryPostgres<{
     start_date: string;
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
     phases: Phase[];
   }>(
     `select start_date, end_date, phases
-     from care_plans
+     from care.care_plans
      where owner_user_id = $1
      order by updated_at desc
      limit 1`,
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
   const body = (await request.json()) as {
     startDate?: string;
@@ -136,7 +136,7 @@ export async function PUT(request: Request) {
     await withPostgresTransaction(async (client) => {
       await client.query(
         `
-          insert into care_plans(owner_user_id, start_date, end_date, phases)
+          insert into care.care_plans(owner_user_id, start_date, end_date, phases)
           values ($1, $2, $3, $4::jsonb)
           on conflict (owner_user_id)
           do update set

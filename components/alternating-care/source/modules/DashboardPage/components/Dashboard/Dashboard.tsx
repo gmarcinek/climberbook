@@ -64,7 +64,7 @@ import { useSelection } from './useSelection';
 import { SchoolDaySummary } from '../SchoolDaySummary/SchoolDaySummary';
 import { WardCalendarWidgets } from './WardCalendarWidgets';
 
-import { ScrollPane } from '@/components/climberbook/common/ScrollPane';
+import { ScrollPane } from '@components/ScrollPane/ScrollPane';
 import { useBreakpoints } from '@utils/useBreakpoints';
 import { useCareWards } from '@utils/useCareWards';
 import { usePersistentState } from '@utils/usePersistentState';

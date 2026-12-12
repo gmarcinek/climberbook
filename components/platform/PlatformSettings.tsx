@@ -1,8 +1,7 @@
 "use client";
 
-import { Languages, Palette, UserRound } from "lucide-react";
+import { Languages, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ThemeSelector } from "@/components/climberbook/providers/ThemeSelector";
 import styles from "./PlatformSettings.module.css";
 import {
   type PlatformLanguage,
@@ -92,18 +91,6 @@ export function PlatformSettings({
               {user?.role === "admin" ? "Administrator" : "Użytkownik"}
             </strong>
           </div>
-        </article>
-
-        <article className={styles.card}>
-          <div className={styles.cardTitle}>
-            <Palette size={20} aria-hidden />
-            <h2>Wygląd</h2>
-          </div>
-          <p className={styles.description}>
-            Motyw stosowany przez Climberbooka, Modele i wspólne elementy
-            platformy.
-          </p>
-          <ThemeSelector />
         </article>
       </section>
     </div>

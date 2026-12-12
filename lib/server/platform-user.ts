@@ -1,3 +1,4 @@
+import { ensureCareUser } from "@/lib/server/care-actor";
 import { queryPostgres } from "@/lib/server/postgres";
 
 export type PlatformUser = {
@@ -10,6 +11,7 @@ export type PlatformUser = {
 export async function getPlatformUserById(
   actorId: string,
 ): Promise<PlatformUser | null> {
+  await ensureCareUser(actorId);
   const result = await queryPostgres<{
     id: string;
     email: string;
@@ -18,7 +20,7 @@ export async function getPlatformUserById(
   }>(
     `
       select id, email, display_name, access_role
-      from app_users
+      from care.users
       where id = $1
     `,
     [actorId],

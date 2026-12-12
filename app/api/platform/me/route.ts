@@ -1,10 +1,10 @@
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 import { getPlatformUserById } from "@/lib/server/platform-user";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
 
   const user = await getPlatformUserById(actorId);
@@ -22,21 +22,10 @@ export async function GET(request: Request) {
       name: user.name,
       role: user.role,
       apps: [
-        { id: "climberbook", label: "Climberbook", href: "/trening" },
         {
           id: "alternating-care",
           label: "Alternating Care",
           href: "/alternating-care",
-        },
-        {
-          id: "models",
-          label: "Modele",
-          href: "/modele",
-        },
-        {
-          id: "maps",
-          label: "Maps",
-          href: "/maps",
         },
       ],
     },

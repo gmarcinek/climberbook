@@ -2,12 +2,12 @@ import {
   CareEventValidationError,
   toggleCareEventDates,
 } from "@/lib/server/care-event-range-repository";
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
 
   try {

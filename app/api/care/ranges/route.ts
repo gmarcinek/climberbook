@@ -4,7 +4,7 @@ import {
   deleteProjectedCareEvent,
   listCareEvents,
 } from "@/lib/server/care-event-range-repository";
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 import {
   publishCareEventsChanged,
   publishCareUpdate,
@@ -33,7 +33,7 @@ function errorResponse(error: unknown) {
 }
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
   try {
     const url = new URL(request.url);
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
   try {
     const payload = (await request.json()) as {
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
   const url = new URL(request.url);
   const id = url.searchParams.get("id");

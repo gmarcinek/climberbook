@@ -1,4 +1,4 @@
-import { getExperimentalActorId } from '@/lib/server/experimental-actor';
+import { getCareActorId } from '@/lib/server/care-actor';
 import { queryPostgres } from '@/lib/server/postgres';
 import { authOptions } from '@/lib/server/auth-options';
 import { getServerSession } from 'next-auth';
@@ -9,7 +9,7 @@ const MANUAL_SUBJECT = 'other:manual';
 const MAX_AVATAR_LENGTH = 30_000;
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
 
   const result = await queryPostgres<{
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   }>(
     `
       select subject_id, avatar_data
-      from care_user_avatars
+      from care.care_user_avatars
       where owner_user_id = $1
     `,
     [actorId]
@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
 
   const body = (await request.json()) as {
@@ -75,13 +75,13 @@ export async function PUT(request: Request) {
 
   if (body.avatarData === null) {
     await queryPostgres(
-      'delete from care_user_avatars where owner_user_id = $1 and subject_id = $2',
+      'delete from care.care_user_avatars where owner_user_id = $1 and subject_id = $2',
       [actorId, subjectId]
     );
   } else {
     await queryPostgres(
       `
-        insert into care_user_avatars(owner_user_id, subject_id, avatar_data)
+        insert into care.care_user_avatars(owner_user_id, subject_id, avatar_data)
         values ($1, $2, $3)
         on conflict (owner_user_id, subject_id)
         do update set avatar_data = excluded.avatar_data, updated_at = now()

@@ -30,7 +30,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      liquibase:
+      liquibase-care:
         condition: service_completed_successfully
 
   db:
@@ -62,6 +62,23 @@ services:
       LIQUIBASE_COMMAND_USERNAME: ${POSTGRES_USER:-climberbook_admin}
       LIQUIBASE_COMMAND_PASSWORD: ${POSTGRES_PASSWORD:-CbLocal2026!}
       LIQUIBASE_COMMAND_CHANGELOG_FILE: changelog/db.changelog-master.yaml
+    command: update
+
+  # Alternating Care schema; tracks its own history in care.databasechangelog.
+  liquibase-care:
+    image: liquibase/liquibase:4.29
+    depends_on:
+      liquibase:
+        condition: service_completed_successfully
+    volumes:
+      - ./db/care:/liquibase/care:ro
+    environment:
+      LIQUIBASE_COMMAND_URL: "jdbc:postgresql://${POSTGRES_DOCKER_HOST:-db}:${POSTGRES_DOCKER_PORT:-5432}/${POSTGRES_DB:-climberbook}?sslmode=${LIQUIBASE_SSLMODE:-disable}"
+      LIQUIBASE_COMMAND_USERNAME: ${POSTGRES_USER:-climberbook_admin}
+      LIQUIBASE_COMMAND_PASSWORD: ${POSTGRES_PASSWORD:-CbLocal2026!}
+      LIQUIBASE_COMMAND_CHANGELOG_FILE: care/db.changelog-care.yaml
+      LIQUIBASE_COMMAND_DEFAULT_SCHEMA_NAME: care
+      LIQUIBASE_LIQUIBASE_SCHEMA_NAME: care
     command: update
 
 volumes:

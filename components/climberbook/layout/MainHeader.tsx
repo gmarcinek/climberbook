@@ -12,7 +12,7 @@ import { Select } from "@/components/climberbook/common/FormControls";
 import { Modal } from "@/components/climberbook/common/Modal";
 import { useViewport } from "@/components/climberbook/hooks/useViewport";
 import { useClimberbook } from "@/components/climberbook/providers/ClimberbookProvider";
-import { PlatformAccountMenu } from "@/components/platform/PlatformAccountMenu";
+import { TrainingAccountMenu } from "./TrainingAccountMenu";
 import styles from "./MainHeader.module.scss";
 
 type MainHeaderProps = {
@@ -90,7 +90,7 @@ export function MainHeader({ activeModule }: MainHeaderProps) {
               .join(" ")}
           >
             <Link
-              href="/"
+              href="/trening"
               className={[styles.brand, isMobileHeader && styles.brandMobile]
                 .filter(Boolean)
                 .join(" ")}
@@ -150,12 +150,12 @@ export function MainHeader({ activeModule }: MainHeaderProps) {
                 .join(" ")}
             >
               {navLinks}
-              <PlatformAccountMenu currentApp="climberbook" />
+              <TrainingAccountMenu />
             </nav>
           ) : null}
           {isMobileHeader ? (
             <div className={styles.platformMenuMobile}>
-              <PlatformAccountMenu currentApp="climberbook" />
+              <TrainingAccountMenu />
             </div>
           ) : null}
         </div>

@@ -2,7 +2,7 @@
 
 import { CalendarEvent, CalendarEventType } from '@api/db/types';
 import { useAppContext } from '@app/AppContext';
-import { Select } from '@/components/climberbook/common/FormControls';
+import { Select } from '@components/Select/Select';
 import classNames from 'classnames';
 import dayjs from 'dayjs';
 import { CalendarDays, Camera, Clock3, Paperclip, Plus, Trash2, X } from 'lucide-react';

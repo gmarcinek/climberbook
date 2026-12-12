@@ -118,7 +118,7 @@ async function resolvePlace(ownerUserId: string, id: string, latitude: number, l
   if (!geo) return null;
   const result = await queryPostgres<CarePhotoRow>(
     `
-      update care_photos set place = $3, country = $4, country_code = $5
+      update care.care_photos set place = $3, country = $4, country_code = $5
       where owner_user_id = $1 and id = $2
       returning ${PHOTO_COLUMNS}
     `,
@@ -137,7 +137,7 @@ function backfillPlaces(ownerUserId: string) {
     try {
       const missing = await queryPostgres<{ id: string; latitude: number; longitude: number }>(
         `
-          select id, latitude, longitude from care_photos
+          select id, latitude, longitude from care.care_photos
           where owner_user_id = $1 and place is null
             and latitude is not null and longitude is not null
           order by created_at desc
@@ -220,7 +220,7 @@ function normalizeDescription(value: unknown) {
 
 export async function hasPhotoConsent(ownerUserId: string) {
   const result = await queryPostgres<{ terms_version: string }>(
-    "select terms_version from care_photo_consents where owner_user_id = $1",
+    "select terms_version from care.care_photo_consents where owner_user_id = $1",
     [ownerUserId],
   );
   return result.rows[0]?.terms_version === PHOTO_TERMS_VERSION;
@@ -232,7 +232,7 @@ export async function acceptPhotoTerms(ownerUserId: string, termsVersion: unknow
   }
   await queryPostgres(
     `
-      insert into care_photo_consents (owner_user_id, terms_version, accepted_at)
+      insert into care.care_photo_consents (owner_user_id, terms_version, accepted_at)
       values ($1, $2, now())
       on conflict (owner_user_id)
       do update set terms_version = excluded.terms_version, accepted_at = now()
@@ -292,7 +292,7 @@ export async function uploadCarePhotos(
     const metadata = normalizeMetadata(options.metadata?.[index]);
     const result = await queryPostgres<CarePhotoRow>(
       `
-        insert into care_photos (
+        insert into care.care_photos (
           id, owner_user_id, group_id, taken_date, description, status,
           width, height, byte_size, image_data,
           taken_at, latitude, longitude, altitude, camera, exif, category
@@ -340,7 +340,7 @@ export async function listCarePhotos(
   const result = await queryPostgres<CarePhotoRow>(
     `
       select ${PHOTO_COLUMNS}
-      from care_photos
+      from care.care_photos
       where owner_user_id = $1
         and ($2::text is null or status = $2)
         and ($3::text is null or group_id = $3)
@@ -366,7 +366,7 @@ export async function listCarePhotos(
 export async function getCarePhotoImage(ownerUserId: string, id: string) {
   if (!isUuid(id)) return null;
   const result = await queryPostgres<{ image_data: Buffer }>(
-    "select image_data from care_photos where owner_user_id = $1 and id = $2",
+    "select image_data from care.care_photos where owner_user_id = $1 and id = $2",
     [ownerUserId, id],
   );
   return result.rows[0]?.image_data ?? null;
@@ -403,7 +403,7 @@ export async function updateCarePhotos(
   }
   const result = await queryPostgres<CarePhotoRow>(
     `
-      update care_photos set
+      update care.care_photos set
         description = case when $3::boolean then $4 else description end,
         group_id = case when $5::boolean then $6 else group_id end,
         taken_date = case when $7::boolean then $8::date else taken_date end,
@@ -436,7 +436,7 @@ export async function deleteCarePhoto(ownerUserId: string, id: string) {
     // Expenses keep their other proofs: the next one becomes the main proof.
     await client.query(
       `
-        update care_expenses set
+        update care.care_expenses set
           photo_id = case
             when photo_id = $2::uuid then (extra_photo_ids ->> 0)::uuid
             else photo_id
@@ -450,7 +450,7 @@ export async function deleteCarePhoto(ownerUserId: string, id: string) {
       `,
       [ownerUserId, id],
     );
-    await client.query("delete from care_photos where owner_user_id = $1 and id = $2", [
+    await client.query("delete from care.care_photos where owner_user_id = $1 and id = $2", [
       ownerUserId,
       id,
     ]);

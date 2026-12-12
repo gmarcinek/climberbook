@@ -46,12 +46,6 @@
   min-height: calc(100vh - 64px);
 }
 
-.content[data-app='maps'] {
-  height: calc(100vh - 64px);
-  min-height: 0;
-  overflow: hidden;
-}
-
 @media (max-width: 600px) {
   .header {
     padding: 0 12px;

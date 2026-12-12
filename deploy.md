@@ -127,12 +127,18 @@ Następnie zastosuj migracje:
 
 ```bash
 docker compose --env-file .env.azure run --no-deps --rm liquibase update
+docker compose --env-file .env.azure run --no-deps --rm liquibase-care update
 ```
+
+`liquibase-care` stosuje changelog Opieki naprzemiennej (`db/care`) i trzyma
+jego historię w schemacie `care`. Uruchamiaj go zawsze po głównym changelogu,
+bo schemat `care` tworzy migracja `058-move-care-to-own-schema`.
 
 Po migracji status nie powinien wskazywać zmian oczekujących:
 
 ```bash
 docker compose --env-file .env.azure run --no-deps --rm liquibase status --verbose
+docker compose --env-file .env.azure run --no-deps --rm liquibase-care status --verbose
 ```
 
 Jeżeli tymczasowo dodasz adres do firewalla Azure PostgreSQL, usuń tę regułę po
@@ -246,7 +252,9 @@ docker push "$ACR_HOST/$IMAGE:latest"
 
 docker compose --env-file .env.azure run --no-deps --rm liquibase status --verbose
 docker compose --env-file .env.azure run --no-deps --rm liquibase update
+docker compose --env-file .env.azure run --no-deps --rm liquibase-care update
 docker compose --env-file .env.azure run --no-deps --rm liquibase status --verbose
+docker compose --env-file .env.azure run --no-deps --rm liquibase-care status --verbose
 
 az webapp config container set \
   --resource-group "$RESOURCE_GROUP" \

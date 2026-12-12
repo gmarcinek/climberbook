@@ -1,10 +1,10 @@
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 import { listPlatformUsers } from "@/lib/server/platform-social-repository";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
 
   const query = new URL(request.url).searchParams.get("q") ?? "";

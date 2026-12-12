@@ -1,0 +1,11 @@
+databaseChangeLog:
+  # Alternating Care migrations. History lives in care.databasechangelog, so the schema can be
+  # moved to its own database together with its migration history. Requires the main changelog
+  # (058-move-care-to-own-schema) to have run first.
+  - changeSet:
+      id: care-000-baseline
+      author: climberbook
+      comment: Baseline after moving care and platform tables into the care schema.
+      changes:
+        - tagDatabase:
+            tag: care-baseline

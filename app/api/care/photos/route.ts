@@ -1,4 +1,4 @@
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 import {
   carePhotoErrorResponse,
   listCarePhotos,
@@ -9,7 +9,7 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
   const params = new URL(request.url).searchParams;
   try {
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 
 // multipart/form-data: files[] plus optional groupId, description and takenDates[] (one per file).
 export async function POST(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
   try {
     const form = await request.formData();
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
 
 // Bulk update, e.g. confirming every photo from the waiting room at once.
 export async function PATCH(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
   try {
     const body = (await request.json()) as Record<string, unknown>;

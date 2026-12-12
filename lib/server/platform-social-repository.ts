@@ -67,11 +67,7 @@ export type PlatformFriendNotification = {
   createdAt: string;
 };
 
-export type PlatformApp =
-  | "climberbook"
-  | "alternating-care"
-  | "maps"
-  | "models";
+export type PlatformApp = "alternating-care";
 
 export type PlatformAccessLevel = "none" | "notifications" | "read";
 
@@ -176,12 +172,7 @@ function mapComment(row: CommentRow): PlatformWallComment {
 }
 
 function isPlatformApp(value: unknown): value is PlatformApp {
-  return (
-    value === "climberbook" ||
-    value === "alternating-care" ||
-    value === "maps" ||
-    value === "models"
-  );
+  return value === "alternating-care";
 }
 
 async function insertNotification(
@@ -197,7 +188,7 @@ async function insertNotification(
 ) {
   await client.query(
     `
-      insert into platform_friendship_notifications (
+      insert into care.platform_friendship_notifications (
         id, relationship_id, actor_id, recipient_id, kind, app_key, access_level
       )
       values ($1, $2, $3, $4, $5, $6, $7)
@@ -228,7 +219,7 @@ export async function listPlatformUsers(
   }>(
     `
       select id, email, display_name
-      from app_users
+      from care.users
       where id <> $1
         and (display_name ilike $2 or email ilike $2)
       order by display_name, email
@@ -265,14 +256,14 @@ export async function listPlatformRelationships(actorId: string) {
             'granteeId', grant_row.grantee_user_id,
             'granteeDisplayName', grantee.display_name
           ) order by grant_row.app_key, grant_row.owner_user_id)
-          from platform_friendship_access_grants grant_row
-          join app_users owner on owner.id = grant_row.owner_user_id
-          join app_users grantee on grantee.id = grant_row.grantee_user_id
+          from care.platform_friendship_access_grants grant_row
+          join care.users owner on owner.id = grant_row.owner_user_id
+          join care.users grantee on grantee.id = grant_row.grantee_user_id
           where grant_row.relationship_id = f.id
         ), '[]'::jsonb) as access_grants
-      from platform_friendships f
-      join app_users requester on requester.id = f.requester_id
-      join app_users recipient on recipient.id = f.recipient_id
+      from care.platform_friendships f
+      join care.users requester on requester.id = f.requester_id
+      join care.users recipient on recipient.id = f.recipient_id
       where f.requester_id = $1 or f.recipient_id = $1
       order by f.created_at desc
     `,
@@ -331,8 +322,8 @@ export async function listPlatformNotifications(actorId: string) {
       select n.id, n.relationship_id, n.actor_id,
         actor.display_name as actor_display_name, n.kind,
         n.app_key, n.access_level, n.created_at
-      from platform_friendship_notifications n
-      join app_users actor on actor.id = n.actor_id
+      from care.platform_friendship_notifications n
+      join care.users actor on actor.id = n.actor_id
       where n.recipient_id = $1
       order by n.created_at desc, n.id desc
       limit 100
@@ -359,7 +350,7 @@ export async function sendFriendRequest(actorId: string, input: unknown) {
   }
 
   const recipient = await queryPostgres<{ id: string }>(
-    "select id from app_users where id = $1",
+    "select id from care.users where id = $1",
     [recipientId],
   );
   if (!recipient.rows[0]) {
@@ -370,10 +361,10 @@ export async function sendFriendRequest(actorId: string, input: unknown) {
     const result = await client.query<RelationshipRow>(
       `
       with inserted as (
-        insert into platform_friendships (id, requester_id, recipient_id, status)
+        insert into care.platform_friendships (id, requester_id, recipient_id, status)
         select $1, $2, $3, 'pending'
         where not exists (
-          select 1 from platform_friendships existing
+          select 1 from care.platform_friendships existing
           where least(existing.requester_id, existing.recipient_id) = least($2::uuid, $3::uuid)
             and greatest(existing.requester_id, existing.recipient_id) = greatest($2::uuid, $3::uuid)
         )
@@ -383,8 +374,8 @@ export async function sendFriendRequest(actorId: string, input: unknown) {
       select inserted.*, requester.display_name as requester_display_name,
         recipient.display_name as recipient_display_name
       from inserted
-      join app_users requester on requester.id = inserted.requester_id
-      join app_users recipient on recipient.id = inserted.recipient_id
+      join care.users requester on requester.id = inserted.requester_id
+      join care.users recipient on recipient.id = inserted.recipient_id
       `,
       [randomUUID(), actorId, recipientId],
     );
@@ -458,7 +449,7 @@ export async function updatePlatformRelationship(
       }>(
         `
           select requester_id, recipient_id
-          from platform_friendships
+          from care.platform_friendships
           where id = $1 and status = 'accepted'
             and (requester_id = $2 or recipient_id = $2)
           for update
@@ -478,7 +469,7 @@ export async function updatePlatformRelationship(
           : relationship.requester_id;
       await client.query(
         `
-          insert into platform_friendship_access_grants (
+          insert into care.platform_friendship_access_grants (
             relationship_id, owner_user_id, grantee_user_id, app_key, access_level
           )
           values ($1, $2, $3, $4, $5)
@@ -491,7 +482,7 @@ export async function updatePlatformRelationship(
       const result = await client.query<RelationshipRow>(
         `
           with updated as (
-            update platform_friendships
+            update care.platform_friendships
             set alternating_visible_to_requester =
                   case when $4 = 'alternating-care' and recipient_id = $2
                     then $3::boolean else alternating_visible_to_requester end,
@@ -506,8 +497,8 @@ export async function updatePlatformRelationship(
           select updated.*, requester.display_name as requester_display_name,
             recipient.display_name as recipient_display_name
           from updated
-          join app_users requester on requester.id = updated.requester_id
-          join app_users recipient on recipient.id = updated.recipient_id
+          join care.users requester on requester.id = updated.requester_id
+          join care.users recipient on recipient.id = updated.recipient_id
         `,
         [relationshipId, actorId, accessLevel === "read", app],
       );
@@ -528,7 +519,7 @@ export async function updatePlatformRelationship(
       const result = await client.query<RelationshipRow>(
         `
           with updated as (
-            update platform_friendships
+            update care.platform_friendships
             set status = 'accepted', updated_at = now()
             where id = $1 and recipient_id = $2 and status = 'pending'
             returning id, status, requester_id, recipient_id,
@@ -537,8 +528,8 @@ export async function updatePlatformRelationship(
           select updated.*, requester.display_name as requester_display_name,
             recipient.display_name as recipient_display_name
           from updated
-          join app_users requester on requester.id = updated.requester_id
-          join app_users recipient on recipient.id = updated.recipient_id
+          join care.users requester on requester.id = updated.requester_id
+          join care.users recipient on recipient.id = updated.recipient_id
         `,
         [relationshipId, actorId],
       );
@@ -566,7 +557,7 @@ export async function updatePlatformRelationship(
     }>(
       `
         select requester_id, recipient_id, status
-        from platform_friendships
+        from care.platform_friendships
         where id = $1
         for update
       `,
@@ -595,7 +586,7 @@ export async function updatePlatformRelationship(
         kind: "request-rejected",
       });
     }
-    await client.query("delete from platform_friendships where id = $1", [
+    await client.query("delete from care.platform_friendships where id = $1", [
       relationshipId,
     ]);
   });
@@ -609,9 +600,9 @@ export async function listWallPosts(actorId: string): Promise<PlatformWallPost[]
         p.body, p.created_at,
         count(likes.user_id)::int as likes_count,
         coalesce(bool_or(likes.user_id = $1), false) as liked_by_me
-      from platform_wall_posts p
-      join app_users author on author.id = p.author_id
-      left join platform_wall_post_likes likes on likes.post_id = p.id
+      from care.platform_wall_posts p
+      join care.users author on author.id = p.author_id
+      left join care.platform_wall_post_likes likes on likes.post_id = p.id
       group by p.id, author.display_name
       order by p.created_at desc, p.id desc
       limit 100
@@ -625,8 +616,8 @@ export async function listWallPosts(actorId: string): Promise<PlatformWallPost[]
     `
       select c.id, c.post_id, c.author_id,
         author.display_name as author_display_name, c.body, c.created_at
-      from platform_wall_comments c
-      join app_users author on author.id = c.author_id
+      from care.platform_wall_comments c
+      join care.users author on author.id = c.author_id
       where c.post_id = any($1::uuid[])
       order by c.post_id, c.created_at, c.id
     `,
@@ -664,13 +655,13 @@ export async function createWallPost(actorId: string, input: unknown) {
   }>(
     `
       with inserted as (
-        insert into platform_wall_posts (id, author_id, body)
+        insert into care.platform_wall_posts (id, author_id, body)
         values ($1, $2, $3)
         returning id, author_id, body, created_at
       )
       select inserted.*, author.display_name as author_display_name
       from inserted
-      join app_users author on author.id = inserted.author_id
+      join care.users author on author.id = inserted.author_id
     `,
     [randomUUID(), actorId, body],
   );
@@ -689,7 +680,7 @@ export async function createWallPost(actorId: string, input: unknown) {
 export async function deleteWallPost(actorId: string, postIdInput: string) {
   const postId = requireId(postIdInput, "postId");
   const result = await queryPostgres(
-    "delete from platform_wall_posts where id = $1 and author_id = $2 returning id",
+    "delete from care.platform_wall_posts where id = $1 and author_id = $2 returning id",
     [postId, actorId],
   );
   if (!result.rows[0]) {
@@ -706,8 +697,8 @@ export async function listWallComments(postIdInput: string) {
     `
       select c.id, c.post_id, c.author_id,
         author.display_name as author_display_name, c.body, c.created_at
-      from platform_wall_comments c
-      join app_users author on author.id = c.author_id
+      from care.platform_wall_comments c
+      join care.users author on author.id = c.author_id
       where c.post_id = $1
       order by c.created_at, c.id
     `,
@@ -726,15 +717,15 @@ export async function createWallComment(
   const result = await queryPostgres<CommentRow>(
     `
       with inserted as (
-        insert into platform_wall_comments (id, post_id, author_id, body)
+        insert into care.platform_wall_comments (id, post_id, author_id, body)
         select $1, p.id, $2, $3
-        from platform_wall_posts p
+        from care.platform_wall_posts p
         where p.id = $4
         returning id, post_id, author_id, body, created_at
       )
       select inserted.*, author.display_name as author_display_name
       from inserted
-      join app_users author on author.id = inserted.author_id
+      join care.users author on author.id = inserted.author_id
     `,
     [randomUUID(), actorId, body, postId],
   );
@@ -753,7 +744,7 @@ export async function deleteWallComment(
   const commentId = requireId(commentIdInput, "commentId");
   const result = await queryPostgres(
     `
-      delete from platform_wall_comments
+      delete from care.platform_wall_comments
       where id = $1 and post_id = $2 and author_id = $3
       returning id
     `,
@@ -774,7 +765,7 @@ export async function setWallPostLike(
 ) {
   const postId = requireId(postIdInput, "postId");
   const post = await queryPostgres<{ id: string }>(
-    "select id from platform_wall_posts where id = $1",
+    "select id from care.platform_wall_posts where id = $1",
     [postId],
   );
   if (!post.rows[0]) {
@@ -783,7 +774,7 @@ export async function setWallPostLike(
   if (liked) {
     await queryPostgres(
       `
-        insert into platform_wall_post_likes (post_id, user_id)
+        insert into care.platform_wall_post_likes (post_id, user_id)
         values ($1, $2)
         on conflict (post_id, user_id) do nothing
       `,
@@ -791,12 +782,12 @@ export async function setWallPostLike(
     );
   } else {
     await queryPostgres(
-      "delete from platform_wall_post_likes where post_id = $1 and user_id = $2",
+      "delete from care.platform_wall_post_likes where post_id = $1 and user_id = $2",
       [postId, actorId],
     );
   }
   const count = await queryPostgres<{ likes_count: number | string }>(
-    "select count(*)::int as likes_count from platform_wall_post_likes where post_id = $1",
+    "select count(*)::int as likes_count from care.platform_wall_post_likes where post_id = $1",
     [postId],
   );
   return { liked, likesCount: Number(count.rows[0].likes_count) };

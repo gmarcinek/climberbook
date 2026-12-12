@@ -2,13 +2,10 @@
 
 import Link from "next/link";
 import {
-  BrainCircuit,
   CalendarDays,
   CalendarPlus,
   History,
   ImagePlus,
-  Map,
-  Mountain,
   Wallet,
 } from "lucide-react";
 import { PlatformAccountMenu } from "./PlatformAccountMenu";
@@ -17,15 +14,6 @@ import { PlatformWall } from "./PlatformWall";
 import { PlatformNotifications } from "./PlatformNotifications";
 
 const apps = [
-  {
-    href: "/trening",
-    title: "Climberbook",
-    description:
-      "Dziennik treningowy, analiza obciążenia, cele i historia przejść.",
-    icon: Mountain,
-    tone: styles.climberbook,
-    action: "Otwórz Climberbook",
-  },
   {
     href: "/alternating-care",
     title: "Opieka naprzemienna",
@@ -43,24 +31,6 @@ const apps = [
     icon: History,
     tone: styles.timeline,
     action: "Otwórz oś czasu",
-  },
-  {
-    href: "/modele",
-    title: "Modele",
-    description:
-      "Laboratorium modeli wspierających decyzje i planowanie wspinaczki.",
-    icon: BrainCircuit,
-    tone: styles.models,
-    action: "Otwórz modele",
-  },
-  {
-    href: "/maps",
-    title: "Maps",
-    description:
-      "Mapa regionów, rzeczywistych możliwości ratowniczych i infrastruktury.",
-    icon: Map,
-    tone: styles.maps,
-    action: "Otwórz mapy",
   },
 ] as const;
 

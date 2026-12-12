@@ -1,4 +1,4 @@
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 import { subscribeCareUpdates } from "@/lib/server/care-updates";
 
 export const runtime = "nodejs";
@@ -9,7 +9,7 @@ const PING_INTERVAL_MS = 25_000;
 
 /** SSE stream with calendar change notifications for the signed-in user. */
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
 
   const encoder = new TextEncoder();

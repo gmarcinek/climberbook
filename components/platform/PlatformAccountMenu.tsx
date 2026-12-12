@@ -2,13 +2,10 @@
 
 import Link from "next/link";
 import {
-  BrainCircuit,
   CalendarDays,
   Grid3X3,
   History,
   LogOut,
-  Map,
-  Mountain,
   Settings,
   UserRound,
   type LucideIcon,
@@ -27,11 +24,8 @@ type PlatformUser = {
 };
 
 const appIcons: Record<string, LucideIcon> = {
-  climberbook: Mountain,
   "alternating-care": CalendarDays,
   timeline: History,
-  models: BrainCircuit,
-  maps: Map,
 };
 
 export function PlatformAccountMenu({
@@ -39,10 +33,7 @@ export function PlatformAccountMenu({
 }: {
   currentApp:
     | "lobby"
-    | "climberbook"
     | "alternating-care"
-    | "models"
-    | "maps"
     | "settings";
 }) {
   const [user, setUser] = useState<PlatformUser | null>(null);

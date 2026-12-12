@@ -1,4 +1,4 @@
-import { getExperimentalActorId } from "@/lib/server/experimental-actor";
+import { getCareActorId } from "@/lib/server/care-actor";
 import {
   createWallPost,
   listWallPosts,
@@ -8,14 +8,14 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
 
   return Response.json({ posts: await listWallPosts(actorId) });
 }
 
 export async function POST(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== "string") return actorId;
 
   try {

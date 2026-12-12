@@ -20,10 +20,7 @@ type Notification = {
 };
 
 const appNames: Record<string, string> = {
-  climberbook: "Climberbook",
   "alternating-care": "Opieka naprzemienna",
-  maps: "Maps",
-  models: "Modele",
 };
 
 export function PlatformNotifications() {

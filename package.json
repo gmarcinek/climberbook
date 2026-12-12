@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "test:postgres:experimental": "node --test tests/experimental-postgres-api.test.mjs",
-    "db:migrate": "docker compose run --rm liquibase",
+    "db:migrate": "docker compose run --rm liquibase && docker compose run --no-deps --rm liquibase-care",
     "db:rollback:last": "docker compose --profile migration run --rm liquibase rollbackCount 1",
     "db:status": "docker compose --profile migration run --rm liquibase status --verbose"
   },

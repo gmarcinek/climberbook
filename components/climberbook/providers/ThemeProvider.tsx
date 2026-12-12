@@ -74,6 +74,25 @@ export function ThemeProvider({
     setIsStoredThemeLoaded(true);
   }, []);
 
+  // The theme belongs to training only; leaving its routes restores the neutral body theme.
+  useEffect(
+    () => () => {
+      const body = document.body;
+      body.classList.remove(
+        ...[...body.classList].filter((className) =>
+          className.startsWith("theme-"),
+        ),
+      );
+      body.classList.add(`theme-${DEFAULT_THEME}`);
+      delete body.dataset.theme;
+      body.style.colorScheme = "";
+      for (const variableName of appliedVariableNames.current) {
+        body.style.removeProperty(variableName);
+      }
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!isStoredThemeLoaded) return;
     const body = document.body;

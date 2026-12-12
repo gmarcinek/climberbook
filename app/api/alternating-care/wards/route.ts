@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getExperimentalActorId } from '@/lib/server/experimental-actor';
+import { getCareActorId } from '@/lib/server/care-actor';
 import { splitSharedCareToWards } from '@/lib/server/care-event-range-repository';
 import { queryPostgres, withPostgresTransaction } from '@/lib/server/postgres';
 import {
@@ -26,7 +26,7 @@ const UUID_PATTERN =
 
 const WARD_COLUMNS = `id, name, kind, note, to_char(birth_date, 'YYYY-MM-DD') as birth_date, lesson_plan`;
 
-// Care ranges that apply to the ward of the outer `care_wards` row: its own
+// Care ranges that apply to the ward of the outer `care.care_wards` row: its own
 // (`CARE:<subject>~<ward>`) and shared ones.
 const WARD_CARE_FILTER = `
   r.owner_user_id = care_wards.owner_user_id
@@ -53,7 +53,7 @@ const toWard = (row: WardRow) => ({
 });
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
 
   const result = await queryPostgres<WardRow>(
@@ -61,15 +61,15 @@ export async function GET(request: Request) {
       select ${WARD_COLUMNS},
         (
           select to_char(min(r.start_date), 'YYYY-MM-DD')
-          from care_event_ranges r
+          from care.care_event_ranges r
           where ${WARD_CARE_FILTER}
         ) as care_start,
         (
           select to_char(max(r.end_date) - 1, 'YYYY-MM-DD')
-          from care_event_ranges r
+          from care.care_event_ranges r
           where ${WARD_CARE_FILTER}
         ) as care_end
-      from care_wards
+      from care.care_wards
       where owner_user_id = $1
       order by created_at, name
     `,
@@ -80,7 +80,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
 
   const body = (await request.json()) as {
@@ -131,7 +131,7 @@ export async function PUT(request: Request) {
   const wardId = body.id || randomUUID();
   const result = await withPostgresTransaction(async (client) => {
     const existing = await client.query<{ id: string }>(
-      'select id from care_wards where owner_user_id = $1',
+      'select id from care.care_wards where owner_user_id = $1',
       [actorId]
     );
     const isNewWard = !existing.rows.some((row) => row.id === wardId);
@@ -145,7 +145,7 @@ export async function PUT(request: Request) {
     }
     const saved = await client.query<WardRow>(
     `
-      insert into care_wards (id, owner_user_id, name, kind, note, birth_date, lesson_plan)
+      insert into care.care_wards (id, owner_user_id, name, kind, note, birth_date, lesson_plan)
       values ($1, $2, $3, $4, $5, $6::date, coalesce($7::jsonb, '{}'::jsonb))
       on conflict (id)
       do update set
@@ -189,7 +189,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
   const id = new URL(request.url).searchParams.get('id');
   if (!id || !UUID_PATTERN.test(id)) {
@@ -200,16 +200,16 @@ export async function DELETE(request: Request) {
   }
 
   await queryPostgres(
-    'delete from care_wards where owner_user_id = $1 and id = $2',
+    'delete from care.care_wards where owner_user_id = $1 and id = $2',
     [actorId, id]
   );
   // Care planned only for this ward goes with it.
   await queryPostgres(
-    `delete from care_event_ranges where owner_user_id = $1 and group_id like 'CARE:%~' || $2`,
+    `delete from care.care_event_ranges where owner_user_id = $1 and group_id like 'CARE:%~' || $2`,
     [actorId, id]
   );
   await queryPostgres(
-    'delete from care_user_avatars where owner_user_id = $1 and subject_id = $2',
+    'delete from care.care_user_avatars where owner_user_id = $1 and subject_id = $2',
     [actorId, `other:ward:${id}`]
   );
   return Response.json({ ok: true });

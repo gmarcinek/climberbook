@@ -7,6 +7,7 @@ import AppRoot from "@/components/alternating-care/source/app/AppRoot";
 import QueryClientContext from "@/components/alternating-care/source/app/QueryClientContext";
 import { CareLiveUpdates } from "@/components/alternating-care/source/components/CareLiveUpdates/CareLiveUpdates";
 import { ThemeRoot } from "@/components/alternating-care/source/app/ThemeRoot";
+import { PlatformLanguageProvider } from "@/components/platform/PlatformLanguageProvider";
 import { requireAuthenticatedUser } from "@/lib/server/require-auth";
 import { getPlatformUserById } from "@/lib/server/platform-user";
 
@@ -22,27 +23,29 @@ export default async function AlternatingCareLayout({
 
   return (
     <div className={`alternatingCareRoot ${inter.className}`}>
-      <ThemeRoot>
-        <QueryClientContext>
-          <AppRoot
-            initialUser={
-              platformUser
-                ? { id: platformUser.id, name: platformUser.name }
-                : undefined
-            }
-          >
-            <CareLiveUpdates />
-            <div>{children}</div>
-            <ToastContainer
-              position="top-right"
-              hideProgressBar
-              closeOnClick
-              pauseOnHover
-              closeButton={false}
-            />
-          </AppRoot>
-        </QueryClientContext>
-      </ThemeRoot>
+      <PlatformLanguageProvider>
+        <ThemeRoot>
+          <QueryClientContext>
+            <AppRoot
+              initialUser={
+                platformUser
+                  ? { id: platformUser.id, name: platformUser.name }
+                  : undefined
+              }
+            >
+              <CareLiveUpdates />
+              <div>{children}</div>
+              <ToastContainer
+                position="top-right"
+                hideProgressBar
+                closeOnClick
+                pauseOnHover
+                closeButton={false}
+              />
+            </AppRoot>
+          </QueryClientContext>
+        </ThemeRoot>
+      </PlatformLanguageProvider>
     </div>
   );
 }

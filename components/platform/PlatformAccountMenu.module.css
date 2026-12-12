@@ -152,24 +152,12 @@
   background: #4b5563;
 }
 
-.appTile--climberbook {
-  background: linear-gradient(145deg, #916c2e, #c79a4b);
-}
-
 .appTile--alternating-care {
   background: linear-gradient(145deg, #b3155f, #e23d8f);
 }
 
 .appTile--timeline {
   background: linear-gradient(145deg, #5b3a8c, #9470c9);
-}
-
-.appTile--models {
-  background: linear-gradient(145deg, #4a4f8d, #767cc0);
-}
-
-.appTile--maps {
-  background: linear-gradient(145deg, #28644b, #55a079);
 }
 
 .accountPanel {

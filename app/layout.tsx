@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import "./theme.scss";
-import { ThemeProvider } from "@/components/climberbook/providers/ThemeProvider";
-import { PlatformLanguageProvider } from "@/components/platform/PlatformLanguageProvider";
 
 export const metadata: Metadata = {
   title: "Personal Platform",
@@ -17,11 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pl">
-      <body className="theme-default">
-        <ThemeProvider>
-          <PlatformLanguageProvider>{children}</PlatformLanguageProvider>
-        </ThemeProvider>
-      </body>
+      <body className="theme-default">{children}</body>
       <Script
         src="https://www.googletagmanager.com/gtag/js?id=G-F348SCSM9Y"
         strategy="afterInteractive"

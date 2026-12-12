@@ -92,7 +92,7 @@ const EXPENSE_COLUMNS =
 
 // Effective day of a listed expense; RETURNING clauses fall back to spent_date.
 const DAY_COLUMN = `coalesce(spent_date, (
-  select min(ranges.start_date) from care_event_ranges ranges
+  select min(ranges.start_date) from care.care_event_ranges ranges
   where ranges.owner_user_id = care_expenses.owner_user_id
     and ranges.group_id = care_expenses.group_id
 )) as day`;
@@ -362,7 +362,7 @@ async function assertUnlocked(
 ) {
   const result = await run<CareExpenseRow>(
     client,
-    `select ${EXPENSE_COLUMNS} from care_expenses where owner_user_id = $1 and id = $2`,
+    `select ${EXPENSE_COLUMNS} from care.care_expenses where owner_user_id = $1 and id = $2`,
     [ownerUserId, id],
   );
   const row = result.rows[0];
@@ -411,7 +411,7 @@ async function assertOwnPhoto(
   if (!ids.length) return;
   const result = await run(
     client,
-    "select 1 from care_photos where owner_user_id = $1 and id = any($2::uuid[])",
+    "select 1 from care.care_photos where owner_user_id = $1 and id = any($2::uuid[])",
     [ownerUserId, ids],
   );
   if (result.rowCount !== ids.length) {
@@ -429,7 +429,7 @@ async function insertExpense(
   const result = await run<CareExpenseRow>(
     client,
     `
-      insert into care_expenses (
+      insert into care.care_expenses (
         id, owner_user_id, group_id, photo_id, spent_date, spent_time,
         amount, currency, name, description, payer, ward_ids, kind,
         category, period_month, recipient, alimony_basis, confirmed_at,
@@ -477,7 +477,7 @@ async function updateExpense(
   const result = await run<CareExpenseRow>(
     client,
     `
-      update care_expenses set
+      update care.care_expenses set
         group_id = $3, photo_id = $4, spent_date = $5, spent_time = $6,
         amount = $7, currency = $8, name = $9, description = $10, payer = $11,
         ward_ids = $12::jsonb,
@@ -537,7 +537,7 @@ export async function listCareExpenses(
   const result = await queryPostgres<CareExpenseRow>(
     `
       select ${EXPENSE_COLUMNS}, ${DAY_COLUMN}
-      from care_expenses
+      from care.care_expenses
       where owner_user_id = $1
         and ($2::text is null or group_id = $2)
         and ($3::uuid is null or photo_id = $3 or extra_photo_ids ? $3::text)
@@ -579,7 +579,7 @@ export async function deleteCareExpense(ownerUserId: string, id: string, unlockC
   await assertUnlocked(null, ownerUserId, id, unlockCode);
   await withPostgresTransaction(async (client) => {
     const removed = await client.query<{ series_id: string | null; period_month: string | null }>(
-      "delete from care_expenses where owner_user_id = $1 and id = $2 returning series_id, period_month",
+      "delete from care.care_expenses where owner_user_id = $1 and id = $2 returning series_id, period_month",
       [ownerUserId, id],
     );
     const row = removed.rows[0];
@@ -587,7 +587,7 @@ export async function deleteCareExpense(ownerUserId: string, id: string, unlockC
     if (row?.series_id && row.period_month) {
       await client.query(
         `
-          update care_expense_series
+          update care.care_expense_series
           set skipped_months = skipped_months || to_jsonb($3::text)
           where owner_user_id = $1 and id = $2
             and not skipped_months ? $3
@@ -648,7 +648,7 @@ export async function syncCareExpenses(ownerUserId: string, input: unknown) {
         : "group_id = $2";
     const existing = await client.query<CareExpenseRow>(
       `
-        select ${EXPENSE_COLUMNS} from care_expenses
+        select ${EXPENSE_COLUMNS} from care.care_expenses
         where owner_user_id = $1 and ${scopeFilter}
         for update
       `,
@@ -681,7 +681,7 @@ export async function syncCareExpenses(ownerUserId: string, input: unknown) {
     const removed = existing.rows.filter((row) => !kept.has(row.id)).map((row) => row.id);
     if (removed.length) {
       await client.query(
-        "delete from care_expenses where owner_user_id = $1 and id = any($2::uuid[])",
+        "delete from care.care_expenses where owner_user_id = $1 and id = any($2::uuid[])",
         [ownerUserId, removed],
       );
     }
@@ -697,10 +697,10 @@ export async function deleteExpensesOfRemovedGroup(
 ) {
   await client.query(
     `
-      delete from care_expenses
+      delete from care.care_expenses
       where owner_user_id = $1 and group_id = $2
         and not exists (
-          select 1 from care_event_ranges
+          select 1 from care.care_event_ranges
           where owner_user_id = $1 and group_id = $2
         )
     `,
@@ -888,7 +888,7 @@ async function generateSeriesExpenses(
   const seriesRows = await run<CareSeriesRow>(
     client,
     `
-      select ${SERIES_COLUMNS} from care_expense_series
+      select ${SERIES_COLUMNS} from care.care_expense_series
       where owner_user_id = $1 and ($2::uuid is null or id = $2::uuid)
     `,
     [ownerUserId, seriesId ?? null],
@@ -898,7 +898,7 @@ async function generateSeriesExpenses(
   const existing = await run<{ series_id: string; period_month: string }>(
     client,
     `
-      select series_id, period_month from care_expenses
+      select series_id, period_month from care.care_expenses
       where owner_user_id = $1 and series_id = any($2::uuid[])
     `,
     [ownerUserId, allSeries.map((series) => series.id)],
@@ -916,7 +916,7 @@ async function generateSeriesExpenses(
     await run(
       client,
       `
-        insert into care_expenses (
+        insert into care.care_expenses (
           id, owner_user_id, group_id, photo_id, spent_date, spent_time,
           amount, currency, name, description, payer, ward_ids, kind,
           category, period_month, recipient, alimony_basis, series_id
@@ -951,7 +951,7 @@ async function generateSeriesExpenses(
 export async function listCareExpenseSeries(ownerUserId: string) {
   const result = await queryPostgres<CareSeriesRow>(
     `
-      select ${SERIES_COLUMNS} from care_expense_series
+      select ${SERIES_COLUMNS} from care.care_expense_series
       where owner_user_id = $1
       order by created_at
     `,
@@ -981,7 +981,7 @@ export async function createCareExpenseSeries(ownerUserId: string, input: unknow
   return withPostgresTransaction(async (client) => {
     const result = await client.query<CareSeriesRow>(
       `
-        insert into care_expense_series (
+        insert into care.care_expense_series (
           id, owner_user_id, kind, name, description, category, amount, currency,
           payer, recipient, ward_ids, alimony_basis, day_of_month, start_month, end_month
         )
@@ -1003,7 +1003,7 @@ export async function createCareExpenseSeries(ownerUserId: string, input: unknow
 async function removeOpenFutureEntries(client: PoolClient, ownerUserId: string, id: string) {
   await client.query(
     `
-      delete from care_expenses
+      delete from care.care_expenses
       where owner_user_id = $1 and series_id = $2
         and photo_id is null and confirmed_at is null and spent_date > current_date
     `,
@@ -1017,7 +1017,7 @@ export async function updateCareExpenseSeries(ownerUserId: string, id: string, i
   return withPostgresTransaction(async (client) => {
     const result = await client.query<CareSeriesRow>(
       `
-        update care_expense_series set
+        update care.care_expense_series set
           kind = $3, name = $4, description = $5, category = $6, amount = $7,
           currency = $8, payer = $9, recipient = $10, ward_ids = $11::jsonb,
           alimony_basis = $12, day_of_month = $13, start_month = $14,
@@ -1039,7 +1039,7 @@ export async function deleteCareExpenseSeries(ownerUserId: string, id: string) {
   await withPostgresTransaction(async (client) => {
     await removeOpenFutureEntries(client, ownerUserId, id);
     // Remaining entries keep their data; their series link is cleared.
-    await client.query("delete from care_expense_series where owner_user_id = $1 and id = $2", [
+    await client.query("delete from care.care_expense_series where owner_user_id = $1 and id = $2", [
       ownerUserId,
       id,
     ]);

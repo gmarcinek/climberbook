@@ -111,3 +111,7 @@ databaseChangeLog:
       file: changelog/changes/055-add-care-expense-confirmed-at.sql
   - include:
       file: changelog/changes/056-add-care-expense-extra-photos.sql
+  - include:
+      file: changelog/changes/057-drop-maps-and-conditions-study.sql
+  - include:
+      file: changelog/changes/058-move-care-to-own-schema.sql

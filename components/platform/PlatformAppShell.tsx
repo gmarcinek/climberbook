@@ -10,7 +10,7 @@ export function PlatformAppShell({
   title,
   children,
 }: {
-  app: "climberbook" | "models" | "maps" | "settings";
+  app: "settings";
   title: string;
   children: ReactNode;
 }) {

@@ -121,24 +121,12 @@
   box-shadow: 0 14px 30px rgba(32, 50, 43, 0.16);
 }
 
-.climberbook {
-  background: linear-gradient(145deg, #173e35, #2f6658);
-}
-
 .care {
   background: linear-gradient(145deg, #8c4f37, #c27851);
 }
 
 .timeline {
   background: linear-gradient(145deg, #5b3a8c, #9470c9);
-}
-
-.models {
-  background: linear-gradient(145deg, #3f4672, #7379a8);
-}
-
-.maps {
-  background: linear-gradient(145deg, #365b43, #6b916d);
 }
 
 .icon {

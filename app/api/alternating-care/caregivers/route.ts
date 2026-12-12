@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getExperimentalActorId } from '@/lib/server/experimental-actor';
+import { getCareActorId } from '@/lib/server/care-actor';
 import { queryPostgres } from '@/lib/server/postgres';
 import { isCareColor } from '@utils/caregiverColors';
 
@@ -31,13 +31,13 @@ const toCaregiver = (row: CaregiverRow) => ({
 });
 
 export async function GET(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
 
   const result = await queryPostgres<CaregiverRow>(
     `
       select id, subject_id, name, role, linked_user_id, color, theme_colors
-      from care_caregivers
+      from care.care_caregivers
       where owner_user_id = $1
       order by created_at, name
     `,
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
 
   const body = (await request.json()) as {
@@ -94,7 +94,7 @@ export async function PUT(request: Request) {
   const subjectId = body.subjectId?.trim() || `caregiver:${id}`;
   const result = await queryPostgres<CaregiverRow>(
     `
-      insert into care_caregivers (
+      insert into care.care_caregivers (
         id, owner_user_id, subject_id, name, role, linked_user_id, color,
         theme_colors
       )
@@ -140,7 +140,7 @@ export async function PUT(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const actorId = await getExperimentalActorId(request);
+  const actorId = await getCareActorId(request);
   if (typeof actorId !== 'string') return actorId;
   const id = new URL(request.url).searchParams.get('id');
   if (!id) {
@@ -148,7 +148,7 @@ export async function DELETE(request: Request) {
   }
 
   await queryPostgres(
-    'delete from care_caregivers where owner_user_id = $1 and id = $2',
+    'delete from care.care_caregivers where owner_user_id = $1 and id = $2',
     [actorId, id]
   );
   return Response.json({ ok: true });

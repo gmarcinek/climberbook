@@ -131,9 +131,9 @@ ENTRA_REQUIRED_SCOPE=climberbook.access
 
 Domyślny issuer jest przeznaczony dla Microsoft Entra ID: `https://login.microsoftonline.com/<tenant-id>/v2.0`. Dla tenant'a External ID ustaw dodatkowo `ENTRA_ISSUER` na issuer podany w jego dokumencie OpenID Connect oraz `ENTRA_OPENID_CONFIGURATION_URL` na pełny adres tego dokumentu. API pobiera z niego `jwks_uri` do weryfikacji podpisu tokenu.
 
-MCP udostępnia narzędzia treningowe oraz źródłowane dane map. `search_map_records` wyszukuje rejony, służby i historyczne akcje, a `upsert_map_record` dodaje lub aktualizuje rekord po jawnym potwierdzeniu użytkownika. Zapis wymaga co najmniej jednego źródła HTTP(S).
+MCP udostępnia narzędzia treningowe.
 
-Workspace zawiera serwer `climberbook-local` w `.vscode/mcp.json` oraz agenta `Map Research` w `.github/agents/map-research.agent.md`. Agent łączy się z `http://localhost:3000/api/mcp`, bada system ratowniczy i historyczne akcje, a następnie po potwierdzeniu może uzupełniać bazę. Po pierwszym dodaniu konfiguracji MCP może być wymagane ponowne załadowanie okna VS Code oraz logowanie Entra.
+Workspace zawiera serwer `climberbook-local` w `.vscode/mcp.json`, który łączy się z `http://localhost:3000/api/mcp`. Po pierwszym dodaniu konfiguracji MCP może być wymagane ponowne załadowanie okna VS Code oraz logowanie Entra.
 
 Token jest mapowany na istniejące konto Climberbook przez `auth_identities`. Dla ręcznie utworzonego użytkownika dodaj jednorazowo powiązanie w bazie:
 
@@ -151,6 +151,8 @@ values (
 `oid` odczytaj z access tokenu dla API. Nie mapuj kont po adresie e-mail, ponieważ może się on zmienić.
 
 Changelogi są w `db/changelog`. Nowe zmiany dopisuj jako kolejne pliki w `db/changelog/changes` i dołączaj je w `db/changelog/db.changelog-master.yaml`. Dla Azure można użyć tego samego mechanizmu; przy `POSTGRES_AUTH_MODE=entra` migracje uruchamiaj użytkownikiem migracyjnym/adminem albo przekaż token Entra jako hasło dla połączenia JDBC.
+
+Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) ma własny schemat `care`, tabelę `care.users` i rolę `care_app`. Jej migracje dopisuj w `db/care/db.changelog-care.yaml` (serwis `liquibase-care`, historia w `care.databasechangelog`), a w SQL-u zawsze kwalifikuj tabele schematem `care.`. Kod Opieki nie może importować kodu treningu i odwrotnie — pilnuje tego `tests/app-boundaries.test.mjs`.
 
 ## Główne moduły
 
