@@ -93,3 +93,18 @@ test("training, care and shared code do not import each other", () => {
 
   assert.deepEqual(violations, []);
 });
+
+test("the standalone care web app only imports from its own src", () => {
+  const importPattern = /(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
+  const careSrc = join(root, "care", "web", "src");
+  const violations = [];
+  for (const file of listSourceFiles(careSrc)) {
+    for (const [, specifier] of readFileSync(file, "utf8").matchAll(importPattern)) {
+      const escapes =
+        specifier.startsWith("@/") ||
+        (specifier.startsWith(".") && relative(careSrc, resolve(dirname(file), specifier)).startsWith(".."));
+      if (escapes) violations.push(`${toPosix(relative(root, file))} -> ${specifier}`);
+    }
+  }
+  assert.deepEqual(violations, []);
+});

@@ -1,0 +1,4 @@
+[
+  { "name": "health", "method": "GET", "path": "/api/health" },
+  { "name": "dbHealth", "method": "GET", "path": "/api/db/health" }
+]

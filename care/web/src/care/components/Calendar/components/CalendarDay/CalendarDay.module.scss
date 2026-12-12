@@ -1,0 +1,186 @@
+@import '@styles/color.module.scss';
+@import '@styles/spacer.module.scss';
+
+.calendarDay {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 1;
+  container-type: inline-size;
+  cursor: crosshair;
+
+  .eventCounter {
+    position: absolute;
+    top: 3px;
+    right: 4px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  // The circle grows with the day tile (20px on standard tiles, up to 36px
+  // on large ones); the icon inside scales with it.
+  .eventCircle {
+    --event-circle-size: clamp(20px, 30cqi, 36px);
+    display: block;
+    width: var(--event-circle-size);
+    height: var(--event-circle-size);
+    min-width: var(--event-circle-size);
+    min-height: var(--event-circle-size);
+    max-width: var(--event-circle-size);
+    max-height: var(--event-circle-size);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 999px;
+    clip-path: circle(50%);
+    box-shadow: 0 1px 4px rgba(18, 31, 38, 0.32);
+  }
+
+  .eventCircle:has(.eventIcon) {
+    display: grid;
+    place-items: center;
+  }
+
+  .eventIcon {
+    width: calc(var(--event-circle-size) * 0.6);
+    height: calc(var(--event-circle-size) * 0.6);
+  }
+
+  .checkbox {
+    position: absolute;
+    top: 6px;
+    right: 7px;
+    z-index: 3;
+    display: grid;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    padding: 0;
+    place-items: center;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(18, 31, 38, 0.25);
+    pointer-events: none;
+  }
+
+  .checkboxSelected {
+    border-color: #2d5465;
+    background: #fff;
+
+    &::after {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #2d5465;
+      content: '';
+    }
+  }
+
+  &.isMultiEventDay {
+    background: none;
+  }
+
+  * {
+    user-select: none;
+    -webkit-user-select: none; /* Dla Safari i iOS */
+    user-select: none; /* Dla innych przeglądarek */
+  }
+}
+
+.emptyDay {
+  flex: 1;
+  background: $neutral-gray-150; /* #fafafb -> $neutral-gray-100 */
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    0 100%
+  );
+}
+
+.isDimmed {
+  opacity: var(--calendar-dimmed-opacity, 0.3);
+  filter: saturate(var(--calendar-dimmed-saturation, 0.5));
+}
+
+// Timepage theme: event density becomes magenta intensity on the round day.
+:global(.timepage) {
+  .calendarDay {
+    &.isMultiEventDay {
+      background: none;
+    }
+
+    &.isMultiEventDay1 {
+      --tp-event-mix: 16%;
+    }
+    &.isMultiEventDay2 {
+      --tp-event-mix: 26%;
+    }
+    &.isMultiEventDay3 {
+      --tp-event-mix: 36%;
+    }
+    &.isMultiEventDay5 {
+      --tp-event-mix: 48%;
+    }
+    &.isMultiEventDay7 {
+      --tp-event-mix: 60%;
+    }
+    &.isMultiEventDay9 {
+      --tp-event-mix: 72%;
+    }
+
+    .checkboxSelected {
+      border-color: var(--tp-magenta);
+      background: #fff;
+
+      &::after {
+        background: var(--tp-magenta);
+      }
+    }
+  }
+
+  .emptyDay {
+    background: transparent;
+  }
+}
+
+.markedCross {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 70%;
+    height: 3px;
+    border-radius: 2px;
+    background: #e03b3b;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  }
+
+  &::before {
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  &::after {
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+}
+
+// Small day tiles: shrink the event circle radius by 10% (20px -> 18px).
+@container (max-width: 49.98px) {
+  .calendarDay .eventCircle {
+    --event-circle-size: 18px;
+  }
+
+  .calendarDay .checkbox {
+    top: 5px;
+    right: 6px;
+  }
+}

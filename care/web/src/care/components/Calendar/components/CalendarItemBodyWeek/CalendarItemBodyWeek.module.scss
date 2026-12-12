@@ -1,0 +1,268 @@
+@import '@styles/color.module.scss';
+@import '@styles/transition.module.scss';
+@import '@styles/spacer.module.scss';
+@import '@styles/mixins.module.scss';
+
+@keyframes loopGlow {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 28px 0; /* Przesunięcie o 100px, dopasuj według potrzeb */
+  }
+}
+
+.calendarItemBodyWeek {
+  display: flex;
+  flex: 1;
+  color: $neutral-gray-900;
+  padding: 5px 0 5px $spacer-8;
+  background: $neutral-gray-100;
+
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    0 100%
+  );
+
+  &.smallPolygon {
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 8px),
+      calc(100% - 8px) 100%,
+      0 100%
+    );
+  }
+
+  &.isWeekend {
+    background: $neutral-gray-200;
+  }
+
+  &.isToday {
+    background: $red-500;
+    color: $neutral-gray-100;
+  }
+
+  &.isAlternating {
+    background-image: url(../../../../assets/pas02.png) !important;
+    background-color: var(--care-self-color, #{$blue-green-700}) !important;
+    background-repeat: repeat;
+    color: $neutral-gray-100 !important;
+
+    &.isWeekend {
+      background-color: var(--care-self-color, #{$blue-green-700});
+    }
+
+    &.isToday {
+      background-color: $red-500;
+      color: $neutral-gray-100;
+    }
+
+    &.isSelected {
+      background-color: $red-600 !important;
+      color: $neutral-gray-100 !important;
+
+      background-image: repeating-linear-gradient(
+        135deg,
+        $red-600,
+        $red-600 10px,
+        black 10px,
+        black 20px
+      ) !important;
+
+      background-size: 28px 28px; /* Rozmiar jednego cyklu pasków */
+      background-repeat: repeat;
+      animation: loopGlow 1s linear infinite !important;
+    }
+  }
+
+  &.isMixedCare:not(.isSelected):not(.isToday) {
+    background: var(--care-mixed);
+    color: var(--care-mixed-text, #{$neutral-gray-100}) !important;
+    text-shadow: var(--care-mixed-shadow, 0 1px 2px rgba(0, 0, 0, 0.6));
+  }
+
+  &.isToday {
+    background-color: $red-500 !important;
+    color: $neutral-gray-100 !important;
+  }
+
+  &.isFirstOfTheMonth {
+    color: $red-600;
+    padding-left: 10px;
+  }
+
+  &.isLastOfTheMnth {
+    position: relative;
+  }
+
+  &.isSelected {
+    background-color: $turquoise-600 !important;
+    color: $neutral-gray-100 !important;
+
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgba(0, 0, 0, 0.8),
+      rgba(0, 0, 0, 0.8) 10px,
+      $turquoise-600 10px,
+      $turquoise-600 20px
+    );
+    box-shadow: inset 0px -12px 16px #000000;
+    background-size: 28px 28px; /* Rozmiar jednego cyklu pasków */
+    background-repeat: repeat;
+    animation: loopGlow 1s linear infinite !important;
+  }
+
+  transition:
+    background $transition-duration,
+    color $transition-duration,
+    filter $transition-duration $transition-timing-function;
+
+  big {
+    font-size: 1.1rem;
+    line-height: 1;
+  }
+}
+
+@container (max-width: 52px) {
+  .calendarItemBodyWeek {
+    position: absolute;
+    inset: 0;
+  }
+
+  .calendarItemBodyWeek big {
+    font-size: 1rem;
+  }
+
+  .calendarItemBodyWeek .dayName {
+    position: relative;
+    top: 1px;
+  }
+
+  .calendarItemBodyWeek .month small {
+    position: relative;
+    top: -1px;
+  }
+}
+
+@container (max-width: 49.98px) {
+  .calendarItemBodyWeek > div {
+    position: relative;
+    top: -3px;
+    left: -2px;
+  }
+
+  .calendarItemBodyWeek .dayName {
+    top: 4px;
+  }
+}
+
+// Timepage theme: round days on a black canvas.
+// Inline sizing/colors come from JS, hence the !important overrides.
+// Each state sets --tp-day (user-picked care colours, else teal / dark teal);
+// the fill switches to the event color only when events are rendered.
+:global(.timepage) .calendarItemBodyWeek {
+  --tp-day: var(--tp-surface);
+  --tp-fill: var(--tp-day);
+
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 60px;
+  margin: 0 auto;
+  aspect-ratio: 1;
+  border: 0 !important;
+  border-radius: 50%;
+  padding: 0 !important;
+  clip-path: none;
+  background: color-mix(in srgb, var(--tp-fill) 95%, transparent) !important;
+  color: var(--tp-muted) !important;
+  font-size: 14px !important;
+  line-height: 1 !important;
+  text-align: center;
+  animation: none !important;
+  box-shadow: none !important;
+
+  .dayName,
+  .monthNumber,
+  .month {
+    display: none;
+  }
+
+  :global(.mt-1) {
+    margin-top: 0;
+  }
+
+  > div {
+    top: 0;
+    left: 0;
+  }
+
+  strong {
+    font-weight: 600;
+  }
+
+  &.isWeekend {
+    --tp-day: #0e1416;
+  }
+
+  &.isOtherCare,
+  &.isOtherCare.isWeekend {
+    --tp-day: var(--tp-care-color, color-mix(in srgb, var(--tp-teal) 25%, #000));
+    color: var(--tp-care-text, var(--tp-text)) !important;
+  }
+  &.isAlternating,
+  &.isAlternating.isWeekend {
+    --tp-day: var(--care-self-color, var(--tp-teal));
+    color: #fff !important;
+  }
+
+  &.isMixedCare:not(.isToday) {
+    background: var(--care-mixed) !important;
+    color: var(--care-mixed-text, #fff) !important;
+  }
+
+  &.isFirstOfTheMonth {
+    color: var(--tp-text) !important;
+  }
+
+  &.hasEventColor {
+    --tp-fill: var(--tp-event-color);
+
+    color: var(--tp-event-text) !important;
+  }
+
+  &.isToday,
+  &.isAlternating.isToday {
+    --tp-day: var(--tp-panel);
+    color: var(--tp-bg) !important;
+  }
+
+  // Selection keeps the day's color and adds a spinning loader ring.
+  &.isSelected {
+    position: relative;
+    overflow: visible;
+
+    &::after {
+      position: absolute;
+      box-sizing: border-box;
+      inset: 0;
+      border: 5px solid transparent;
+      border-top-color: var(--tp-panel);
+      border-right-color: var(--tp-panel);
+      border-radius: 50%;
+      content: '';
+      animation: tpSpin 0.9s linear infinite;
+      pointer-events: none;
+    }
+  }
+}
+@keyframes tpSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}

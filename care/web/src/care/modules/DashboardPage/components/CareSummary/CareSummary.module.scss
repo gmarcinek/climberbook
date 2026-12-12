@@ -1,0 +1,842 @@
+.card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  margin-bottom: 20px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: #fff;
+  container: care-summary / inline-size;
+}
+
+.short {
+  display: none;
+}
+
+.micro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  // Same top offset as the minimized day plan bar.
+  padding: 8px 2px 2px;
+}
+
+.microButton {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  background: #f1f4f7;
+  color: #2d5465;
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+}
+
+.microToday,
+.microExchange {
+  // 4:5 portrait tiles.
+  height: 55px;
+}
+
+.microValue {
+  display: grid;
+  justify-items: center;
+  line-height: 1.05;
+
+  strong {
+    font-size: 0.82rem;
+    font-weight: 800;
+  }
+
+  small {
+    opacity: 0.82;
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+}
+
+.microExchangeValue {
+  gap: 1px;
+
+  svg {
+    opacity: 0.85;
+  }
+
+  strong {
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+}
+
+.microProgress {
+  overflow: hidden;
+  width: 30px;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: currentColor;
+  }
+}
+
+.microDate {
+  display: grid;
+  width: 44px;
+  place-items: center;
+  margin-top: 6px;
+  padding: 10px 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #2d5465;
+  cursor: pointer;
+  // Rotates the date 90° clockwise so it reads top to bottom.
+  writing-mode: vertical-rl;
+  text-align: left;
+
+  &:hover {
+    background: #f1f4f7;
+  }
+}
+
+.microControl {
+  background: transparent;
+
+  &:hover {
+    background: #f1f4f7;
+    filter: none;
+  }
+}
+
+.microAvatar {
+  height: 64px;
+  align-content: center;
+  gap: 2px;
+  padding: 3px 3px 4px;
+  background: linear-gradient(120deg, #8c23db 0%, #484bb1 48%, #4dadcb 100%);
+  color: #fff;
+
+  img {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+}
+
+.microAvatarInitial {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.microAvatarLabel {
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.microToday {
+  background:
+    radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.28), transparent 38%),
+    linear-gradient(120deg, #7f1023 0%, #c0262d 52%, #ef5a3c 100%);
+  color: #fffaf2;
+}
+
+.microExchange {
+  background: linear-gradient(135deg, #143541, #205b65 60%, #347767);
+  color: #fff;
+}
+
+
+.emptyCare {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  border: 1px dashed #ccd6db;
+  border-radius: 16px;
+  padding: 20px;
+  background: #f8fafb;
+
+  > div {
+    display: grid;
+    gap: 5px;
+  }
+
+  > div > strong {
+    color: #263d45;
+    font-size: 1.05rem;
+  }
+
+  p {
+    margin: 0;
+    color: #778188;
+    font-size: 0.78rem;
+  }
+
+  > button {
+    min-width: 148px;
+    min-height: 40px;
+  }
+}
+
+.label {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.holder {
+  color: #1e1916;
+  font-size: 1.8rem;
+  line-height: 1.15;
+
+  @media (max-width: 1919.98px) {
+    font-size: 1.6rem;
+  }
+}
+
+.range {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 8px;
+  color: #59636b;
+  font-size: 0.82rem;
+}
+
+.holder small {
+  display: block;
+  margin-top: 4px;
+  color: #6b7280;
+  font-size: 0.5em;
+  font-weight: 500;
+}
+
+.currentCare {
+  overflow: hidden;
+  position: relative;
+  display: grid;
+  gap: 6px;
+  border: 1px solid rgba(45, 84, 101, 0.12);
+  border-radius: 16px;
+  padding: 18px 20px;
+  background:
+    radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.62), transparent 34%), linear-gradient(120deg, #8c23db 0%, #484bb1 48%, #4dadcb 100%);
+  box-shadow:
+    0 10px 28px rgba(97, 57, 30, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+
+  .label {
+    color: rgba(255, 248, 237, 0.82);
+  }
+
+  .wardCareList {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.24);
+    padding: 10px 0 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1.4fr) auto;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+      font-size: 0.84rem;
+    }
+
+    strong {
+      overflow: hidden;
+      font-weight: 800;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      color: rgba(255, 250, 242, 0.82);
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
+  .wardCareAvatar {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    overflow: hidden;
+    border: 1.5px solid rgba(255, 255, 255, 0.72);
+    border-radius: 50%;
+    background: rgba(31, 52, 61, 0.22);
+    font-size: 0.72rem;
+    font-weight: 700;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .wardCareName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .currentCarePerson {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+  }
+
+  .currentCareCopy {
+    display: grid;
+    min-width: 0;
+    flex: 1;
+    gap: 5px;
+  }
+
+  .caregiverRole,
+  .upcomingCaregiverRole {
+    display: inline;
+    color: rgba(255, 250, 242, 0.78);
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-transform: capitalize;
+  }
+
+  .currentCareAvatar {
+    display: grid;
+    width: 64px;
+    height: 64px;
+    flex: none;
+    place-items: center;
+    overflow: hidden;
+    border: 2px solid rgba(255, 255, 255, 0.72);
+    border-radius: 50%;
+    background: rgba(31, 52, 61, 0.22);
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 800;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .holder {
+    color: #fffaf2;
+    text-shadow: 0 1px 2px rgba(73, 35, 18, 0.16);
+  }
+
+  .holder small {
+    color: rgba(255, 244, 225, 0.82);
+  }
+
+  .range {
+    color: rgba(255, 250, 242, 0.88);
+  }
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.todayPanel {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  border-radius: 16px;
+  padding: 18px 20px;
+  background:
+    radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.28), transparent 38%),
+    linear-gradient(120deg, #7f1023 0%, #c0262d 52%, #ef5a3c 100%);
+  box-shadow: 0 10px 28px rgba(140, 22, 32, 0.22);
+  color: #fffaf2;
+}
+
+.todayRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+
+.todayCopy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.todayLabel {
+  color: rgba(255, 248, 237, 0.82);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.todayDivider {
+  width: 1px;
+  align-self: stretch;
+  margin-left: auto;
+  background: rgba(255, 250, 242, 0.35);
+}
+
+.todayCounter {
+  display: grid;
+  justify-items: end;
+
+  strong {
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    color: rgba(255, 248, 237, 0.82);
+    font-size: 0.72rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+}
+
+.exchangeSection,
+.upcoming {
+  display: grid;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid #e6eaed;
+}
+
+.exchangeSection {
+  overflow: hidden;
+  position: relative;
+  margin-top: 20px;
+  border: 0;
+  border-radius: 16px;
+  padding: 1px;
+  background: linear-gradient(125deg, #173d4a 0%, #2d6570 48%, #5ca08d 78%, #b4c987 100%);
+  box-shadow: 0 14px 32px rgba(18, 57, 66, 0.22);
+
+  &::after {
+    position: absolute;
+    top: -48px;
+    right: -34px;
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
+    content: '';
+    pointer-events: none;
+  }
+}
+
+.upcomingTitle {
+  color: #6b7280;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.exchange {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 7px;
+  border-radius: 15px;
+  padding: 20px 22px;
+  background:
+    radial-gradient(circle at 88% 4%, rgba(255, 255, 255, 0.18), transparent 34%),
+    radial-gradient(circle at 8% 110%, rgba(143, 207, 177, 0.18), transparent 42%),
+    linear-gradient(135deg, rgba(20, 53, 65, 0.99), rgba(32, 91, 101, 0.98) 60%, rgba(52, 119, 103, 0.96));
+  color: #fff;
+
+  strong {
+    font-size: clamp(1.05rem, 2vw, 1.25rem);
+    letter-spacing: -0.015em;
+    text-transform: capitalize;
+  }
+
+  .upcomingTitle {
+    color: rgba(255, 255, 255, 0.72);
+  }
+}
+
+.exchangeParties {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exchangeAvatar {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 800;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.exchangeIcon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(6px);
+}
+
+.exchangeProgress {
+  overflow: hidden;
+  height: 7px;
+  margin-top: 7px;
+  margin-bottom: 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #f5d7bd, #fff);
+    box-shadow: 0 0 16px rgba(255, 255, 255, 0.4);
+  }
+}
+
+.exchangeDateRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.exchangeDate {
+  min-width: 0;
+}
+
+
+
+.upcomingRange {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  border-radius: 8px;
+  padding: 9px 10px;
+  background: #f3f4f6;
+  font-size: 0.82rem;
+
+  &.upcomingMine {
+    background: #e8eff2;
+  }
+
+  .upcomingAvatar {
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border-radius: 50%;
+    background: #dfe4e8;
+    color: #59636b;
+    font-size: 0.7rem;
+    font-weight: 800;
+    overflow: hidden;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+  }
+
+  .upcomingAvatarMine {
+    background: #2d5465;
+    color: #fff;
+  }
+
+  .upcomingRangeText {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .upcomingCaregiverRole {
+    color: #788088;
+    font-size: 0.65rem;
+    font-weight: 500;
+    margin-left: 2px;
+  }
+
+  .upcomingRangeMeta {
+    display: grid;
+    gap: 1px;
+    text-align: right;
+  }
+
+  .upcomingRangeDays {
+    min-width: 18px;
+    color: #788088;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-align: right;
+  }
+}
+
+@container care-summary (max-width: 360px) {
+  .full {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+
+  .currentCare,
+  .todayPanel {
+    padding: 14px 16px;
+  }
+
+  .currentCare .currentCareAvatar {
+    width: 48px;
+    height: 48px;
+  }
+
+  .holder {
+    font-size: 1.35rem;
+  }
+
+  .range {
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .todayPanel {
+    margin-top: 10px;
+  }
+
+  .exchangeSection {
+    margin-top: 14px;
+  }
+
+  .exchange {
+    padding: 14px 16px;
+  }
+
+  .exchangeDateRow {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-self: stretch;
+    gap: 10px;
+  }
+
+  .currentCare,
+  .exchange {
+    justify-items: end;
+    text-align: right;
+  }
+
+  .currentCare .range {
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+
+  .currentCare .label,
+  .currentCare .currentCarePerson,
+  .exchange .upcomingTitle,
+  .exchange .exchangeDate {
+    justify-self: start;
+    align-self: flex-start;
+    text-align: left;
+  }
+}
+
+// Timepage theme: magenta care card, black "today" card, teal handoff card.
+:global(.timepage) {
+  .card {
+    background: transparent;
+  }
+
+  .currentCare {
+    border-color: transparent;
+    background:
+      radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.22), transparent 36%),
+      linear-gradient(135deg, var(--tp-magenta) 0%, #a8013a 100%);
+    box-shadow: 0 12px 28px rgba(228, 2, 75, 0.25);
+  }
+
+  .todayPanel {
+    background:
+      radial-gradient(circle at 92% 8%, rgba(255, 255, 255, 0.08), transparent 38%),
+      var(--tp-bg);
+    box-shadow: 0 12px 28px rgba(9, 13, 14, 0.3);
+    color: var(--tp-text);
+  }
+
+  .exchangeProgress {
+    background: rgba(245, 245, 245, 0.14);
+
+    span {
+      background: linear-gradient(90deg, #a8013a, var(--tp-magenta));
+      box-shadow: 0 0 14px rgba(228, 2, 75, 0.55);
+    }
+  }
+
+  .exchangeSection {
+    background: var(--tp-teal);
+    box-shadow: 0 12px 28px rgba(0, 156, 168, 0.25);
+  }
+
+  .exchange {
+    background:
+      radial-gradient(circle at 88% 4%, rgba(255, 255, 255, 0.2), transparent 34%),
+      linear-gradient(135deg, var(--tp-teal), #00777f);
+  }
+
+  .microAvatar {
+    background: var(--tp-magenta);
+  }
+
+  .microToday {
+    background: var(--tp-bg);
+    color: var(--tp-text);
+  }
+
+  .microExchange {
+    background: var(--tp-teal);
+  }
+
+  .microDate {
+    color: #1f2a2c;
+
+    &:hover {
+      background: #e6e9ea;
+    }
+  }
+
+  .microControl:hover {
+    background: #e6e9ea;
+  }
+}
+@keyframes skeletonShimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.skeleton,
+.skeletonLine,
+.skeletonCircle {
+  background: linear-gradient(90deg, #eef1f4 25%, #f8f9fb 50%, #eef1f4 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.3s ease-in-out infinite;
+}
+
+.skeletonHero {
+  display: grid;
+  gap: 14px;
+  border-radius: 16px;
+  padding: 18px 20px;
+  background: linear-gradient(90deg, #ece6f6 25%, #f4f0fa 50%, #ece6f6 75%);
+  background-size: 200% 100%;
+
+  .skeletonLine,
+  .skeletonCircle {
+    background: rgba(255, 255, 255, 0.7);
+    animation: none;
+  }
+}
+
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.skeletonLine {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.skeletonCircle {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.skeletonBlock {
+  height: 72px;
+  border-radius: 14px;
+}
+
+.skeletonListItem {
+  height: 52px;
+  border-radius: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .skeletonLine,
+  .skeletonCircle {
+    animation: none;
+  }
+}

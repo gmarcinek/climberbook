@@ -1,0 +1,1136 @@
+.list {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.listHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  h3 {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  small {
+    color: #2e7d32;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+}
+
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  border: 1px dashed #9fbccb;
+  border-radius: 7px;
+  padding: 3px 10px;
+  background: #fff;
+  color: #2d6f8d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.empty {
+  margin: 0;
+  color: #7b8790;
+  font-size: 0.78rem;
+}
+
+.rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  border: 1px solid #dce4e8;
+  border-radius: 12px;
+  padding: 12px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(25, 39, 46, 0.05);
+}
+
+.rowFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid #edf1f4;
+  padding-top: 10px;
+}
+
+.deleteExpense {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  border: 1px solid #ecd9d9;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #fff;
+  color: #a34d4d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+
+  &:hover {
+    border-color: #d9b3b3;
+    background: #fbf3f3;
+  }
+}
+
+.confirmButton {
+  display: inline-flex;
+  align-items: center;
+  justify-self: end;
+  gap: 6px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 14px;
+  background: #1f9d55;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+
+  &:hover {
+    background: #18884a;
+  }
+}
+
+.previewRow {
+  position: relative;
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dce4e8;
+  border-radius: 10px;
+  padding: 8px 44px 8px 10px;
+  background: #fff;
+  color: #2a3a44;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+
+  &:hover {
+    border-color: #9fbccb;
+    background: #f7fafc;
+  }
+}
+
+.previewIcon {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 8px;
+  background: #e8f5ee;
+  color: #1f9d55;
+}
+
+.previewText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font-size: 0.88rem;
+  }
+
+  small {
+    color: #7b8790;
+    font-size: 0.74rem;
+  }
+}
+
+.previewAmount {
+  flex: none;
+  font-size: 0.95rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.previewEdit {
+  flex: none;
+  color: #9aa6ae;
+}
+
+.previewRemove {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #e4e9ee;
+  border-radius: 7px;
+  background: #fff;
+  color: #8a5a5a;
+  cursor: pointer;
+  place-items: center;
+  transform: translateY(-50%);
+}
+
+.fields {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+
+  // Fields never shrink below their unbreakable content (switch buttons,
+  // date card text), so the line wraps instead of letting them overlap.
+  > .field {
+    min-width: min-content;
+  }
+
+  // Phones: every field of a line on its own full-width row.
+  @media (max-width: 767px) {
+    > * {
+      flex: 1 1 100% !important;
+      max-width: 100%;
+    }
+  }
+}
+
+// Read-only entries keep the layout; a disabled fieldset locks every control.
+.fieldset {
+  display: grid;
+  min-width: 0;
+  gap: inherit;
+  margin: 0;
+  border: 0;
+  padding: 0;
+
+  &:disabled {
+    opacity: 0.75;
+
+    // Beats the pointer of custom controls like the date card.
+    *,
+    * input[type='date'] {
+      cursor: default !important;
+    }
+  }
+}
+
+.field {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+
+  > span {
+    color: #4f5d66;
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-height: 38px;
+    border: 1px solid #d7e0e5;
+    border-radius: 9px;
+    padding: 6px 10px;
+    background: #fff;
+    color: #263d45;
+    font: inherit;
+    font-size: 0.86rem;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  // Same look as the custom ward picker: no native arrow, a chevron on the right.
+  select {
+    appearance: none;
+    padding-right: 30px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23263d45' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 10px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+    cursor: pointer;
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    border-color: #2d6f8d;
+    box-shadow: 0 0 0 3px rgba(45, 111, 141, 0.15);
+    outline: none;
+  }
+
+  // Phones: larger, finger-friendly controls (16px also stops iOS zooming in).
+  @media (max-width: 767px) {
+    > span {
+      font-size: 0.74rem;
+    }
+
+    input,
+    select,
+    textarea {
+      min-height: 44px;
+      padding: 8px 10px;
+      font-size: 1rem;
+    }
+
+    select {
+      padding-right: 32px;
+    }
+  }
+}
+
+.nameField {
+  flex: 1 1 180px;
+}
+
+.amountField {
+  flex: 0 1 110px;
+}
+
+.currencyField {
+  flex: 0 0 84px;
+}
+
+.payerField {
+  flex: 1 1 150px;
+}
+
+.dateField {
+  flex: 0 1 150px;
+}
+
+.timeField {
+  flex: 0 1 100px;
+}
+
+// Wide enough for the "no end" placeholder.
+.countField {
+  flex: 1 1 140px;
+}
+
+// Native month inputs need ~150px; a fixed basis lets the line wrap instead of overlap.
+.monthField {
+  flex: 0 0 150px;
+
+  input {
+    width: 100%;
+  }
+}
+
+.modeField {
+  flex: 0 0 auto;
+}
+
+.modes {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid #d7e0e5;
+  border-radius: 8px;
+  background: #fff;
+
+  button {
+    flex: 1 1 0;
+    min-height: 38px;
+    border: 0;
+    border-right: 1px solid #e4e9ee;
+    padding: 0 12px;
+    background: transparent;
+    color: #52616c;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    &[aria-pressed='true'] {
+      background: #e8f3ea;
+      color: #2e7d32;
+    }
+  }
+}
+
+.wardsField {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+// "For whom" multiselect: wards and caregivers in a dropdown.
+.beneficiaryPicker {
+  position: relative;
+}
+
+.beneficiaryTrigger {
+  display: flex;
+  width: 100%;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #d7e0e5;
+  border-radius: 9px;
+  padding: 6px 10px;
+  background: #fff;
+  color: #263d45;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+
+  @media (max-width: 767px) {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 1rem;
+  }
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    color: #7b8790;
+  }
+
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    border-color: #2d6f8d;
+    box-shadow: 0 0 0 3px rgba(45, 111, 141, 0.15);
+    outline: none;
+  }
+}
+
+.beneficiaryList {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  overflow: auto;
+  width: max(100%, 230px);
+  max-height: 260px;
+  margin: 0;
+  border: 1px solid #d7e0e5;
+  border-radius: 10px;
+  padding: 5px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(25, 39, 46, 0.18);
+  list-style: none;
+
+  button {
+    display: flex;
+    width: 100%;
+    min-height: 34px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border: 0;
+    border-radius: 7px;
+    padding: 5px 9px;
+    background: transparent;
+    color: #263d45;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.84rem;
+    text-align: left;
+
+    &:hover {
+      background: #f1f6f9;
+    }
+
+    &[aria-selected='true'] {
+      color: #1f9d55;
+      font-weight: 700;
+    }
+
+    svg {
+      flex: none;
+    }
+  }
+}
+
+.beneficiaryGroup {
+  padding: 7px 9px 2px;
+  color: #93a0a8;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.beneficiaryDivider {
+  height: 1px;
+  margin: 4px 2px;
+  background: #e4e9ee;
+}
+
+// The standard date widget: day number + month over a hidden native input.
+.dateCard {
+  position: relative;
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d7e0e5;
+  border-radius: 9px;
+  padding: 4px 10px;
+  background: #fff;
+  cursor: pointer;
+
+  &:focus-within {
+    border-color: #2d6f8d;
+    box-shadow: 0 0 0 3px rgba(45, 111, 141, 0.15);
+  }
+
+  > strong {
+    color: #263d45;
+    font-size: 1.85rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  // Phones: a roomier card that reads like the planner's date cards.
+  @media (max-width: 767px) {
+    min-height: 50px;
+    gap: 10px;
+    padding: 4px 10px;
+
+    > strong {
+      font-size: 2.2rem;
+      line-height: 0.95;
+    }
+
+    .dateCardText {
+      font-size: 0.95rem;
+
+      small {
+        font-size: 0.78rem;
+      }
+    }
+  }
+
+  input[type='date'] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    padding: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+}
+
+.dateCardText {
+  display: grid;
+  color: #263d45;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.15;
+  white-space: nowrap;
+
+  small {
+    color: #7b8790;
+    font-size: 0.68rem;
+    font-weight: 500;
+  }
+}
+
+.dateCardIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  color: #2d6f8d;
+}
+
+.proofField {
+  flex: 0 1 auto;
+}
+
+.proofControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.proofThumb {
+  position: relative;
+  display: block;
+  width: 128px;
+  height: 128px;
+  flex: none;
+}
+
+.proofThumbImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #d5e1e8;
+  border-radius: 10px;
+  padding: 0;
+  background: #f3f8fb;
+  cursor: zoom-in;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &:hover {
+    border-color: #2d6f8d;
+  }
+}
+
+.proofThumbRemove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 1px solid #e4e9ee;
+  border-radius: 50%;
+  padding: 0;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(31, 41, 55, 0.18);
+  color: #8a5a5a;
+  cursor: pointer;
+}
+
+.proofCandidates {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+
+  > small {
+    color: #7b8790;
+    font-size: 0.74rem;
+  }
+}
+
+.proofCandidate {
+  position: relative;
+  display: block;
+  width: 88px;
+  height: 88px;
+  flex: none;
+  overflow: hidden;
+  border: 1px dashed #9fbccb;
+  border-radius: 9px;
+  background: #f3f8fb;
+
+  > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0.85;
+  }
+
+  &[data-attached='true'] {
+    border-style: solid;
+    opacity: 0.45;
+
+    > img {
+      filter: grayscale(0.6);
+    }
+  }
+}
+
+.proofCandidateActions {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px;
+  background: linear-gradient(transparent, rgba(20, 33, 40, 0.65));
+
+  button {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border: 0;
+    border-radius: 7px;
+    padding: 0;
+    background: rgba(255, 255, 255, 0.92);
+    color: #2d6f8d;
+    cursor: pointer;
+
+    &:last-child {
+      background: #2d6f8d;
+      color: #fff;
+    }
+
+    &:disabled {
+      background: #2e7d32;
+      color: #fff;
+      cursor: default;
+    }
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+  }
+}
+
+.proofAddTile.proofAddTile {
+  width: 128px;
+  height: 128px;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.proofViewer {
+  position: fixed;
+  inset: 0;
+  // Above the expense dialog backdrop (10050).
+  z-index: 10100;
+  display: grid;
+  place-items: center;
+  padding: 48px 72px;
+  background: rgba(12, 20, 24, 0.86);
+
+  > img {
+    max-width: 100%;
+    max-height: calc(var(--app-viewport-height, 100dvh) - 96px);
+    border-radius: 8px;
+    object-fit: contain;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.4);
+  }
+}
+
+.proofViewerClose,
+.proofViewerNav {
+  position: absolute;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  cursor: pointer;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
+}
+
+.proofViewerClose {
+  top: 16px;
+  right: 16px;
+}
+
+.proofViewerNav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.proofViewerPrev {
+  left: 16px;
+}
+
+.proofViewerNext {
+  right: 16px;
+}
+
+.proofViewerCount {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.proofAdd {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  border: 1px dashed #9fbccb;
+  border-radius: 8px;
+  padding: 0 11px;
+  background: #fff;
+  color: #2d6f8d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    background: #f3f8fb;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: wait;
+  }
+}
+
+.previewProof {
+  flex: none;
+  color: #2d6f8d;
+}
+
+.pointEventHint {
+  color: #7b8790;
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.kindToggle {
+  justify-self: start;
+}
+
+// Banner of a recurring payment inside the expense dialog.
+.seriesNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d8e6ee;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #f1f7fa;
+  color: #33525f;
+  font-size: 0.78rem;
+
+  > span {
+    flex: 1;
+    min-width: 180px;
+  }
+
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 5px 10px;
+    background: #2d6f8d;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+  }
+}
+
+.repeatToggle button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+// "+ add an event" under the event picker and its inline form.
+.addEventButton {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  border: 1px dashed #9fb8c4;
+  border-radius: 8px;
+  padding: 5px 10px;
+  background: transparent;
+  color: #2d6f8d;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.newEvent {
+  display: flex;
+  gap: 6px;
+
+  select,
+  input {
+    min-height: 36px;
+    border: 1px solid #d7e0e5;
+    border-radius: 8px;
+    padding: 0 10px;
+    background: #fff;
+    font: inherit;
+    font-size: 0.84rem;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  button {
+    display: grid;
+    width: 36px;
+    border: 1px solid #d7e0e5;
+    border-radius: 8px;
+    background: #fff;
+    color: #52616c;
+    cursor: pointer;
+    place-items: center;
+  }
+}
+
+// "I confirm the alimony was received" — confirmation without a document.
+.receivedConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 1px dashed #b9a6d6;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #f6f2fb;
+  color: #6a4c93;
+  font-size: 0.82rem;
+
+  > span {
+    flex: 1;
+    font-weight: 700;
+  }
+
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 6px 12px;
+    background: #6a4c93;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+  }
+
+  &[data-confirmed='true'] {
+    border-style: solid;
+
+    button {
+      background: transparent;
+      color: #6a4c93;
+      text-decoration: underline;
+    }
+  }
+}
+
+// Confirmed past alimony: locked until the short entry code is typed in.
+.lockNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #e7d7a6;
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: #fff8e6;
+  color: #6b5413;
+  font-size: 0.78rem;
+
+  > span {
+    flex: 1;
+    min-width: 200px;
+  }
+
+  code {
+    margin-left: 6px;
+    border-radius: 6px;
+    padding: 1px 6px;
+    background: #fff;
+    font-family: ui-monospace, monospace;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  input {
+    width: 110px;
+    min-height: 32px;
+    border: 1px solid #d9c58d;
+    border-radius: 8px;
+    padding: 0 8px;
+    background: #fff;
+    font-family: ui-monospace, monospace;
+  }
+
+  &[data-unlocked='true'] {
+    border-color: #b9dcc4;
+    background: #eef8f1;
+    color: #176e41;
+  }
+}
+
+// Existing alimony plans above the new-alimony form.
+.plans {
+  display: grid;
+  gap: 12px;
+}
+
+.planGroup {
+  display: grid;
+  gap: 6px;
+
+  ul {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #e2e7ea;
+    border-radius: 12px;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 12px;
+    border-left: 3px solid #6a4c93;
+
+    & + li {
+      border-top: 1px solid #eef1f4;
+    }
+
+    &[data-active='false'] {
+      border-left-color: #cfd8dc;
+      background: #fafbfb;
+      opacity: 0.75;
+    }
+
+    em {
+      margin-left: auto;
+      color: #7b8790;
+      font-size: 0.74rem;
+      font-style: normal;
+      font-weight: 700;
+    }
+  }
+}
+
+.plans h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #7b8790;
+  font-size: 0.7rem;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.planText {
+  display: grid;
+  flex: 1;
+  min-width: 200px;
+
+  strong {
+    color: #263d45;
+    font-size: 0.9rem;
+  }
+
+  small {
+    color: #6b7782;
+    font-size: 0.75rem;
+  }
+}
+
+.planActions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid #cbd5da;
+    border-radius: 8px;
+    padding: 5px 10px;
+    background: #fff;
+    color: #2d5465;
+    font-size: 0.74rem;
+    font-weight: 700;
+    white-space: nowrap;
+
+    &[data-kind='danger'] {
+      border-color: #f1c7c7;
+      color: #b03a3a;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+}
+
+.plans h4.planNew {
+  border-top: 1px solid #eef1f4;
+  padding-top: 12px;
+  color: #6a4c93;
+}
+
+// Pushed to the left edge of the dialog footer.
+.rememberButton {
+  margin-right: auto;
+}

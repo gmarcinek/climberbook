@@ -9,3 +9,6 @@ databaseChangeLog:
       changes:
         - tagDatabase:
             tag: care-baseline
+  - include:
+      file: changes/care-001-add-users-entra-oid.sql
+      relativeToChangelogFile: true

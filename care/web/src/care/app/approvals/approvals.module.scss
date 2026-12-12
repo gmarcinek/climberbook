@@ -1,0 +1,165 @@
+// Same container and cards as the settings/people pages.
+.page {
+  display: grid;
+  width: min(1440px, 100%);
+  gap: 18px;
+  margin: 0 auto;
+  padding: 20px clamp(8px, 2vw, 32px) 56px;
+}
+
+// Headers stay outside; each list sits in a settings-style card.
+.section {
+  display: grid;
+  gap: 10px;
+
+  > header {
+    h2 {
+      margin: 0;
+      color: #263d45;
+      font-size: 1rem;
+    }
+
+    p {
+      margin: 2px 0 0;
+      color: #71808a;
+      font-size: 0.78rem;
+    }
+  }
+}
+
+.count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #e24b4b;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  // Headings set a tall line-height; keep the number inside the 20px pill.
+  line-height: 1;
+  place-items: center;
+  vertical-align: middle;
+}
+
+.expenseList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  border: 1px solid #e2e7ea;
+  border-radius: 18px;
+  padding: clamp(14px, 2vw, 22px);
+  background: #fff;
+  box-shadow: 0 12px 36px rgba(33, 52, 61, 0.06);
+  list-style: none;
+}
+
+.expenseItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #dfe6ea;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff;
+}
+
+.expenseMain {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  strong {
+    overflow: hidden;
+    color: #263d45;
+    font-size: 0.88rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    color: #71808a;
+    font-size: 0.74rem;
+  }
+}
+
+.issues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  span {
+    border-radius: 999px;
+    padding: 1px 8px;
+    background: #fdf0e1;
+    color: #9a5a12;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+}
+
+.amount {
+  flex: none;
+  color: #263d45;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.actionButton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #cfdbe1;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: #fff;
+  color: #2d6f8d;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: #eaf3f6;
+  }
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  border: 1px dashed #cfdbe1;
+  border-radius: 14px;
+  padding: 28px 16px;
+  color: #71808a;
+  text-align: center;
+
+  strong {
+    color: #263d45;
+  }
+}
+
+@media (max-width: 767px) {
+  .expenseItem {
+    flex-wrap: wrap;
+  }
+
+  .expenseMain {
+    flex-basis: calc(100% - 90px);
+  }
+
+  .actionButton {
+    margin-left: auto;
+  }
+}

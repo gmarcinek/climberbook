@@ -1,0 +1,1105 @@
+[
+  {
+    "name": "seriesInitial",
+    "method": "GET",
+    "path": "/api/care/expense-series",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listAll",
+    "method": "GET",
+    "path": "/api/care/expenses",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listRange",
+    "method": "GET",
+    "path": "/api/care/expenses?start=2026-01-01&end=2026-03-31",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listGroup",
+    "method": "GET",
+    "path": "/api/care/expenses?groupId=8a8e5d428df1722a5179775ff7073957",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listPhoto",
+    "method": "GET",
+    "path": "/api/care/expenses?photoId=a702a556-b76a-4752-a6c4-234f0e20d867",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listBadParams",
+    "method": "GET",
+    "path": "/api/care/expenses?start=bad&end=2026-02-30&photoId=not-a-uuid",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createAdHoc",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 12.345,
+      "date": "2026-12-01",
+      "time": 600,
+      "name": "  Zakupy  ",
+      "description": " Mleko i chleb ",
+      "category": "groceries",
+      "wardIds": [
+        "ward-a",
+        " ward-a ",
+        "caregiver:x"
+      ],
+      "payer": "self:abc"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createGroup",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 50,
+      "groupId": "8a8e5d428df1722a5179775ff7073957",
+      "currency": "EUR",
+      "photoId": "a702a556-b76a-4752-a6c4-234f0e20d867",
+      "photoIds": [
+        "d3bcb5ff-d071-4c90-9224-fe6dede728c4",
+        "a702a556-b76a-4752-a6c4-234f0e20d867"
+      ],
+      "name": "Bilety"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createPlanned",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 300,
+      "date": "2027-03-15",
+      "kind": "expense",
+      "periodMonth": "2027-03",
+      "category": "rent",
+      "name": "Czynsz",
+      "currency": ""
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createAlimony",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1000,
+      "date": "2026-12-10",
+      "kind": "alimony",
+      "alimonyBasis": "court",
+      "recipient": "caregiver:x",
+      "payer": "self:abc",
+      "periodMonth": "2026-12",
+      "confirmedAt": "2026-12-11T10:00:00.123456Z"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createConfirmedPlus",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 20,
+      "date": "2026-12-20",
+      "confirmedAt": "2026-12-11T12:30:00+02:00",
+      "alimonyBasis": "court"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createTooEarly",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 5,
+      "date": "2027-03-01",
+      "confirmedAt": "2026-12-01"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "createTooEarlyPhoto",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 5,
+      "date": "2027-02-01",
+      "photoId": "afe612d1-856e-4d81-87aa-dde645c68c04"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "errNull",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": 5
+  },
+  {
+    "name": "errArray",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": []
+  },
+  {
+    "name": "errAmount",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": -1,
+      "date": "2026-12-01"
+    }
+  },
+  {
+    "name": "errAmountString",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": "5",
+      "date": "2026-12-01"
+    }
+  },
+  {
+    "name": "errAmountBig",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1000000000,
+      "date": "2026-12-01"
+    }
+  },
+  {
+    "name": "errCurrency",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "currency": "pln",
+      "date": "2026-12-01"
+    }
+  },
+  {
+    "name": "errDate",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-02-30"
+    }
+  },
+  {
+    "name": "errTime",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "time": 1440
+    }
+  },
+  {
+    "name": "errTimeFloat",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "time": 1.5
+    }
+  },
+  {
+    "name": "errTimeNoDate",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "groupId": "8a8e5d428df1722a5179775ff7073957",
+      "time": 60
+    }
+  },
+  {
+    "name": "errNoDate",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1
+    }
+  },
+  {
+    "name": "errGroup",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "groupId": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  {
+    "name": "errPhoto",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "photoId": "abc"
+    }
+  },
+  {
+    "name": "errPhotos",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "photoIds": [
+        "abc"
+      ]
+    }
+  },
+  {
+    "name": "errWards",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "wardIds": "a"
+    }
+  },
+  {
+    "name": "errWardItem",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "wardIds": [
+        " "
+      ]
+    }
+  },
+  {
+    "name": "errKind",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "kind": "gift"
+    }
+  },
+  {
+    "name": "errPeriod",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "periodMonth": "2026-13"
+    }
+  },
+  {
+    "name": "errName",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "name": 5
+    }
+  },
+  {
+    "name": "errCategory",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "category": "food"
+    }
+  },
+  {
+    "name": "errPayer",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "payer": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+    }
+  },
+  {
+    "name": "errRecipient",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "recipient": 7
+    }
+  },
+  {
+    "name": "errBasis",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "kind": "alimony",
+      "alimonyBasis": "x"
+    }
+  },
+  {
+    "name": "errConfirmed",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "confirmedAt": "wczoraj"
+    }
+  },
+  {
+    "name": "errPhotoNotOwned",
+    "method": "POST",
+    "path": "/api/care/expenses",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01",
+      "photoId": "00000000-0000-4000-8000-000000000000"
+    }
+  },
+  {
+    "name": "updateAdHoc",
+    "method": "PUT",
+    "path": "/api/care/expenses/{{createAdHoc.expense.id}}",
+    "body": {
+      "amount": 20,
+      "date": "2026-12-02",
+      "name": "Zakupy",
+      "category": "",
+      "confirmedAt": "2026-12-05T08:00:00Z",
+      "wardIds": null
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateKeepConfirmed",
+    "method": "PUT",
+    "path": "/api/care/expenses/{{createAdHoc.expense.id}}",
+    "body": {
+      "amount": 21.5,
+      "date": "2026-12-02",
+      "photoId": "afe612d1-856e-4d81-87aa-dde645c68c04"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateClearConfirmed",
+    "method": "PUT",
+    "path": "/api/care/expenses/{{createAdHoc.expense.id}}",
+    "body": {
+      "amount": 21.5,
+      "date": "2026-12-02",
+      "photoId": "afe612d1-856e-4d81-87aa-dde645c68c04",
+      "photoIds": [
+        "afe612d1-856e-4d81-87aa-dde645c68c04",
+        "d3bcb5ff-d071-4c90-9224-fe6dede728c4"
+      ],
+      "confirmedAt": null
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateDropPhoto",
+    "method": "PUT",
+    "path": "/api/care/expenses/{{createAdHoc.expense.id}}",
+    "body": {
+      "amount": 21.5,
+      "date": "2026-12-02"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateAlimonyLocked",
+    "method": "PUT",
+    "path": "/api/care/expenses/{{createAlimony.expense.id}}",
+    "body": {
+      "amount": 900,
+      "date": "2026-12-10",
+      "kind": "alimony"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateExistingLocked",
+    "method": "PUT",
+    "path": "/api/care/expenses/870a737b-fb68-455e-9d6c-65a9d13f5d5c",
+    "body": {
+      "amount": 1100,
+      "date": "2026-02-10",
+      "kind": "alimony",
+      "photoId": "b3d35818-c908-489b-8ca5-e21ae46f5b0f",
+      "periodMonth": "2026-02",
+      "alimonyBasis": "court"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateExistingUnlocked",
+    "method": "PUT",
+    "path": "/api/care/expenses/870a737b-fb68-455e-9d6c-65a9d13f5d5c",
+    "body": {
+      "amount": 1100,
+      "date": "2026-02-10",
+      "kind": "alimony",
+      "photoId": "b3d35818-c908-489b-8ca5-e21ae46f5b0f",
+      "periodMonth": "2026-02",
+      "alimonyBasis": "court",
+      "unlockCode": " 870A737B "
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "updateNotFound",
+    "method": "PUT",
+    "path": "/api/care/expenses/00000000-0000-4000-8000-000000000000",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01"
+    }
+  },
+  {
+    "name": "updateBadId",
+    "method": "PUT",
+    "path": "/api/care/expenses/abc",
+    "body": {
+      "amount": 1,
+      "date": "2026-12-01"
+    }
+  },
+  {
+    "name": "updateInvalidBody",
+    "method": "PUT",
+    "path": "/api/care/expenses/{{createAdHoc.expense.id}}",
+    "body": {
+      "amount": 1
+    }
+  },
+  {
+    "name": "deleteLockedNoCode",
+    "method": "DELETE",
+    "path": "/api/care/expenses/870a737b-fb68-455e-9d6c-65a9d13f5d5c"
+  },
+  {
+    "name": "deleteLockedWrongCode",
+    "method": "DELETE",
+    "path": "/api/care/expenses/870a737b-fb68-455e-9d6c-65a9d13f5d5c?code=12345678"
+  },
+  {
+    "name": "deleteLocked",
+    "method": "DELETE",
+    "path": "/api/care/expenses/870a737b-fb68-455e-9d6c-65a9d13f5d5c?code=870a737b"
+  },
+  {
+    "name": "seriesAfterSkip",
+    "method": "GET",
+    "path": "/api/care/expense-series",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "deleteAdHoc",
+    "method": "DELETE",
+    "path": "/api/care/expenses/{{createAdHoc.expense.id}}"
+  },
+  {
+    "name": "deleteMissing",
+    "method": "DELETE",
+    "path": "/api/care/expenses/00000000-0000-4000-8000-000000000000"
+  },
+  {
+    "name": "deleteBadId",
+    "method": "DELETE",
+    "path": "/api/care/expenses/nope"
+  },
+  {
+    "name": "syncGroup",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "groupId": " 8a8e5d428df1722a5179775ff7073957 ",
+      "expenses": [
+        {
+          "id": "{{createGroup.expense.id}}",
+          "amount": 77,
+          "name": "Bilety+"
+        },
+        {
+          "amount": 10,
+          "name": "Nowy",
+          "date": "2026-12-03",
+          "time": 30
+        }
+      ]
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listGroupAfterSync",
+    "method": "GET",
+    "path": "/api/care/expenses?groupId=8a8e5d428df1722a5179775ff7073957",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "syncPhoto",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "photoId": "d3bcb5ff-d071-4c90-9224-fe6dede728c4",
+      "expenses": [
+        {
+          "id": "{{createGroup.expense.id}}",
+          "amount": 55,
+          "groupId": "8a8e5d428df1722a5179775ff7073957",
+          "photoIds": [
+            "a702a556-b76a-4752-a6c4-234f0e20d867",
+            "d3bcb5ff-d071-4c90-9224-fe6dede728c4"
+          ],
+          "kind": "expense"
+        },
+        {
+          "amount": 3,
+          "date": "2026-12-04"
+        }
+      ]
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listPhotoAfterSync",
+    "method": "GET",
+    "path": "/api/care/expenses?photoId=d3bcb5ff-d071-4c90-9224-fe6dede728c4",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "syncPhotoEmpty",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "photoId": "d3bcb5ff-d071-4c90-9224-fe6dede728c4",
+      "groupId": "8a8e5d428df1722a5179775ff7073957",
+      "expenses": []
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "syncNoScope",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "expenses": []
+    }
+  },
+  {
+    "name": "syncBadPhoto",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "photoId": "abc",
+      "expenses": []
+    }
+  },
+  {
+    "name": "syncNoList",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "groupId": "8a8e5d428df1722a5179775ff7073957"
+    }
+  },
+  {
+    "name": "syncTooMany",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "groupId": "8a8e5d428df1722a5179775ff7073957",
+      "expenses": [
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {}
+      ]
+    }
+  },
+  {
+    "name": "syncInvalidItem",
+    "method": "PUT",
+    "path": "/api/care/expenses/sync",
+    "body": {
+      "groupId": "8a8e5d428df1722a5179775ff7073957",
+      "expenses": [
+        {
+          "amount": -5
+        }
+      ]
+    }
+  },
+  {
+    "name": "seriesCreateRent",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "kind": "expense",
+      "name": "Czynsz",
+      "amount": 1500.5,
+      "dayOfMonth": 31,
+      "startMonth": "2026-10",
+      "category": "rent",
+      "wardIds": [],
+      "endMonth": ""
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "seriesCreateAlimony",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "kind": "alimony",
+      "alimonyBasis": "voluntary",
+      "amount": 800,
+      "dayOfMonth": 5,
+      "startMonth": "2026-11",
+      "endMonth": "2027-02",
+      "recipient": "caregiver:y",
+      "payer": "self:abc",
+      "wardIds": [
+        "ward-a"
+      ]
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listGenerated",
+    "method": "GET",
+    "path": "/api/care/expenses?start=2026-10-01&end=2028-01-31",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listJan31",
+    "method": "GET",
+    "path": "/api/care/expenses?start=2027-01-31&end=2027-01-31",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "deleteGenerated",
+    "method": "DELETE",
+    "path": "/api/care/expenses/{{listJan31.expenses.0.id}}"
+  },
+  {
+    "name": "seriesUpdateRent",
+    "method": "PUT",
+    "path": "/api/care/expense-series/{{seriesCreateRent.series.id}}",
+    "body": {
+      "kind": "expense",
+      "name": "Czynsz 2",
+      "amount": 1600,
+      "dayOfMonth": 10,
+      "startMonth": "2026-10",
+      "endMonth": "2027-06",
+      "category": "rent"
+    },
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listAfterSeriesUpdate",
+    "method": "GET",
+    "path": "/api/care/expenses?start=2026-10-01&end=2028-01-31",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "seriesErrNull",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": 5
+  },
+  {
+    "name": "seriesErrStart",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "startMonth": "2026-1",
+      "dayOfMonth": 1,
+      "amount": 1
+    }
+  },
+  {
+    "name": "seriesErrEnd",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "startMonth": "2026-05",
+      "endMonth": "2026-04",
+      "dayOfMonth": 1,
+      "amount": 1
+    }
+  },
+  {
+    "name": "seriesErrLong",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "startMonth": "2026-01",
+      "endMonth": "2076-01",
+      "dayOfMonth": 1,
+      "amount": 1
+    }
+  },
+  {
+    "name": "seriesErrDay",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "startMonth": "2026-01",
+      "dayOfMonth": 0,
+      "amount": 1
+    }
+  },
+  {
+    "name": "seriesErrAmount",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "startMonth": "2026-01",
+      "dayOfMonth": 1
+    }
+  },
+  {
+    "name": "seriesErrKind",
+    "method": "POST",
+    "path": "/api/care/expense-series",
+    "body": {
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "amount": 1,
+      "kind": "x"
+    }
+  },
+  {
+    "name": "seriesUpdateNotFound",
+    "method": "PUT",
+    "path": "/api/care/expense-series/00000000-0000-4000-8000-000000000000",
+    "body": {
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "amount": 1
+    }
+  },
+  {
+    "name": "seriesUpdateBadId",
+    "method": "PUT",
+    "path": "/api/care/expense-series/abc",
+    "body": {
+      "startMonth": "2026-01",
+      "dayOfMonth": 1,
+      "amount": 1
+    }
+  },
+  {
+    "name": "seriesDeleteBadId",
+    "method": "DELETE",
+    "path": "/api/care/expense-series/abc"
+  },
+  {
+    "name": "seriesDeleteAlimony",
+    "method": "DELETE",
+    "path": "/api/care/expense-series/{{seriesCreateAlimony.series.id}}"
+  },
+  {
+    "name": "seriesFinal",
+    "method": "GET",
+    "path": "/api/care/expense-series",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  },
+  {
+    "name": "listFinal",
+    "method": "GET",
+    "path": "/api/care/expenses",
+    "ignore": [
+      "*.createdAt",
+      "*.updatedAt",
+      "*.*.createdAt",
+      "*.*.updatedAt"
+    ]
+  }
+]

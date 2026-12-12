@@ -1,0 +1,957 @@
+.page {
+  display: grid;
+  // Same container as settings/people (1440px at the app scale; this page undoes the zoom).
+  width: min(calc(1440px * var(--app-zoom, 1)), 100%);
+  gap: 18px;
+  margin: 0 auto;
+  padding: calc(20px * var(--app-zoom, 1)) clamp(8px, 2vw, 32px) 56px;
+  // The app scales desktop down (--app-zoom 0.8/0.9, globals.css); the timeline keeps full-size text.
+  zoom: calc(1 / var(--app-zoom, 1));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+
+  h1 {
+    margin: 0;
+    color: #263d45;
+    font-size: 1.35rem;
+  }
+
+  p {
+    margin: 2px 0 0;
+    color: #71808a;
+    font-size: 0.8rem;
+  }
+}
+
+.headerIcon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: #eaf3f6;
+  color: #2d6f8d;
+}
+
+// Care | axis | events; every block has the same size regardless of its duration.
+.legend,
+.axis > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  align-items: center;
+}
+
+.legend {
+  width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  color: #6b7782;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  span:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  // Dot on the axis between the two column labels.
+  &::after {
+    width: 6px;
+    height: 6px;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: center;
+    border-radius: 50%;
+    background: #9fb0b9;
+    content: '';
+  }
+}
+
+// Tabs + search + legend form one sticky header: separate sticky elements
+// with a hard-coded offset drift apart under the desktop zoom.
+.stickyHeader {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  display: grid;
+  background: #f3f4f6;
+}
+
+.searchBox {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #d7e0e5;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: #fff;
+  color: #6b7782;
+  box-shadow: 0 2px 10px rgba(31, 41, 55, 0.06);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border: 0;
+    background: transparent;
+    color: #263d45;
+    font: inherit;
+    font-size: 0.86rem;
+    outline: none;
+
+    &::placeholder {
+      color: #9aa3ab;
+      opacity: 1;
+    }
+
+    // The wrapper shows focus; skip the global theme ring on the inner input.
+    &:focus {
+      box-shadow: none;
+    }
+
+    // The custom clear button replaces the browser's own one.
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+
+  button {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 50%;
+    background: #f1f4f7;
+    color: #52616c;
+    cursor: pointer;
+    place-items: center;
+  }
+
+  &:focus-within {
+    border-color: #2d6f8d;
+  }
+}
+
+.addMenu {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+// The "Dodaj" menu, on the right.
+.tabsRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.tabs {
+  display: flex;
+  min-width: 0;
+  min-height: 43px;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: #f3f4f6;
+  white-space: nowrap;
+
+  button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    padding: 10px 14px;
+    background: transparent;
+    color: #6b7782;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 700;
+
+    &:hover {
+      color: #263d45;
+    }
+
+    &[aria-selected='true'] {
+      border-bottom-color: #2d6f8d;
+      color: #2d6f8d;
+    }
+  }
+}
+
+.tabBadge {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  padding: 0 6px;
+  background: #d98a1c;
+  color: #fff;
+  font-size: 0.7rem;
+  place-items: center;
+}
+
+.addButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 16px;
+  background: #2d6f8d;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+
+  &:hover {
+    background: #245b74;
+  }
+}
+
+.addMenuPanel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  gap: 2px;
+  border: 1px solid #e4e9ee;
+  border-radius: 12px;
+  padding: 6px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(25, 39, 46, 0.18);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 10px;
+    background: transparent;
+    color: #263d45;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+
+    svg {
+      color: #2d6f8d;
+    }
+
+    &:hover {
+      background: #f1f4f7;
+    }
+  }
+}
+
+.axis {
+  position: relative;
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+
+  &::before {
+    position: absolute;
+    top: var(--axis-start, 0px);
+    bottom: var(--axis-end, 0px);
+    left: 50%;
+    width: 2px;
+    background: #d4dde2;
+    content: '';
+    transform: translateX(-50%);
+  }
+
+  > li {
+    position: relative;
+  }
+
+  // Diagonal stripes behind the upcoming part, from the top down to the "Now"
+  // line (--now-offset is measured in the page), fading out radially.
+  > .upcomingBackdrop {
+    position: absolute;
+    top: -60px;
+    right: -24px;
+    left: -24px;
+    height: calc(var(--now-offset, 0px) + 60px);
+    background: repeating-linear-gradient(
+      135deg,
+      rgba(45, 84, 101, 0.09) 0 6px,
+      transparent 6px 14px
+    );
+    pointer-events: none;
+    mask-image: radial-gradient(ellipse 42% 85% at 50% 100%, #000 35%, transparent 100%);
+
+    // Soft shadow rising from the "Now" line: the upcoming plan reads as a
+    // plane sitting slightly below the past.
+    &::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 28px;
+      background: linear-gradient(to top, rgba(25, 39, 46, 0.05), transparent);
+      content: '';
+    }
+  }
+}
+
+.todayRow,
+.monthRow {
+  span {
+    z-index: 1;
+    grid-column: 1 / -1;
+    justify-self: center;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+}
+
+.todayMarker {
+  padding: 2px 12px;
+  background: #e24b4b;
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+// The "now" line separates the coming week (above) from the history (below).
+.todayRow {
+  margin: 6px 0;
+
+  &::before {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #e24b4b 30%, #e24b4b 70%, transparent);
+    content: '';
+    transform: translateY(-50%);
+  }
+}
+
+.upcomingRow span {
+  z-index: 1;
+  grid-column: 1 / -1;
+  justify-self: center;
+  border: 1px dashed #9fb0b9;
+  border-radius: 999px;
+  padding: 2px 12px;
+  background: #f3f4f6;
+  color: #52616c;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+// Planned, not yet happened: lighter blocks.
+.upcomingBlock {
+  // Opacity creates a stacking context; lift it so the axis dot stays above
+  // the axis lines (the right one on phones is painted after the rows).
+  z-index: 1;
+  opacity: 0.82;
+
+  .careBlock,
+  .eventBlock {
+    border-style: dashed;
+  }
+}
+
+.monthRow {
+  margin-top: 10px;
+
+  span {
+    border: 1px solid #d4dde2;
+    padding: 2px 12px;
+    background: #f3f4f6;
+    color: #52616c;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+}
+
+.yearRow {
+  margin-top: 18px;
+
+  span {
+    z-index: 1;
+    display: grid;
+    width: 64px;
+    height: 64px;
+    grid-column: 1 / -1;
+    justify-self: center;
+    border: 4px solid #f3f4f6;
+    border-radius: 50%;
+    background: #2d5465;
+    color: #fff;
+    box-shadow: 0 2px 10px rgba(25, 39, 46, 0.25);
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    place-items: center;
+  }
+}
+
+// Dot on the axis for every block.
+.careRow::after,
+.eventRow::after {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #f3f4f6;
+  border-radius: 50%;
+  background: var(--block-color);
+  content: '';
+  transform: translate(-50%, -50%);
+}
+
+.careBlock,
+.eventBlock {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  box-shadow: 0 1px 4px rgba(31, 41, 55, 0.1);
+}
+
+.careBlock {
+  grid-column: 1;
+  justify-content: flex-end;
+  background: var(--block-color);
+  color: var(--block-text);
+  text-align: right;
+  // Caregiver colour, a little darker.
+  border: 1px solid color-mix(in srgb, var(--block-color) 80%, #000);
+
+  small {
+    opacity: 0.85;
+  }
+
+  // Same stripes as the user's own days on the calendar.
+  &[data-mine] {
+    background-image: url(../../assets/pas02.png);
+    background-repeat: repeat;
+  }
+}
+
+.careAvatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  overflow: hidden;
+  border: 2px solid color-mix(in srgb, var(--block-text) 45%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--block-text) 16%, transparent);
+  color: var(--block-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  place-items: center;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.eventBlock {
+  grid-column: 3;
+  border-left: 4px solid var(--block-color);
+  background: #fff;
+  color: #263d45;
+
+  small {
+    color: #6b7782;
+  }
+}
+
+.eventIcon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--block-color);
+  color: var(--block-text);
+  place-items: center;
+}
+
+.blockText {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+
+  strong,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  strong {
+    font-size: 0.84rem;
+  }
+
+  small {
+    font-size: 0.72rem;
+  }
+}
+
+// Event content / task description under the date, at most three lines.
+.blockDescription {
+  display: -webkit-box;
+  margin-top: 3px;
+  overflow: hidden;
+  color: #52616c;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+// Clickable blocks open the editor.
+.eventBlock[role='button'] {
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+
+  &:hover {
+    box-shadow: 0 4px 14px rgba(31, 41, 55, 0.16);
+    transform: translateY(-1px);
+  }
+}
+
+.eventBlock[data-kind='task'] {
+  background: #f7f9fa;
+
+  strong {
+    color: #52616c;
+    text-decoration: line-through;
+    text-decoration-color: rgba(82, 97, 108, 0.45);
+  }
+}
+
+.thumbnails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.thumbnail {
+  overflow: hidden;
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: #eef2f4;
+  cursor: zoom-in;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.moreThumbnails {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  border-radius: 8px;
+  background: #eef2f4;
+  color: #52616c;
+  font-size: 0.8rem;
+  font-weight: 700;
+  place-items: center;
+}
+
+.addPhotoButton {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #9aa6ae;
+  cursor: pointer;
+  opacity: 0;
+  place-items: center;
+  transition: opacity 120ms ease;
+
+  &:hover {
+    background: #f1f4f7;
+    color: #2d6f8d;
+  }
+}
+
+.eventBlock:hover .addPhotoButton,
+.addPhotoButton:focus-visible {
+  opacity: 1;
+}
+
+.emptyRow span {
+  z-index: 1;
+  grid-column: 1 / -1;
+  justify-self: center;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: #fff;
+  color: #6b7782;
+  font-size: 0.82rem;
+}
+
+// Big "12 dni" counter on the right, separated by a vertical line.
+.blockDays {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 4px;
+  border-left: 1px solid currentColor;
+  padding-left: 12px;
+  text-align: left;
+
+  strong {
+    font-size: 1.9rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  small {
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+}
+
+.eventBlock .blockDays {
+  border-left-color: #e4e9ee;
+  color: var(--block-color);
+}
+
+// Amounts are a bit smaller than day counts.
+.blockDays.blockAmount strong {
+  font-size: 1rem;
+}
+
+.blockDays.blockAmount {
+  align-items: center;
+  gap: 6px;
+}
+
+.proofIcon {
+  flex: none;
+  color: #2d6f8d;
+}
+
+// Overdue alimony / recurring payment without a confirmation.
+.unconfirmedChip {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: #fdecea;
+  color: #b3261e;
+  font-size: 0.68rem;
+  font-weight: 750;
+  line-height: 1.5;
+}
+
+.careBlock .blockDays {
+  border-left-color: color-mix(in srgb, var(--block-text) 35%, transparent);
+}
+
+// Wards the care block covers, on the tile's left edge.
+.careWards {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-right: auto;
+
+  > span + span {
+    margin-left: -8px;
+  }
+}
+
+.wardAvatar {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--block-text) 16%, transparent);
+  color: var(--block-text);
+  font-size: 0.66rem;
+  font-weight: 800;
+  place-items: center;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.tabLabelShort {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  // Phones: the first tab is shortened so all tabs and "Dodaj" fit.
+  .tabLabelLong {
+    display: none;
+  }
+
+  .tabLabelShort {
+    display: inline;
+  }
+
+  // The page container already pads 16px; keep the sides tight on phones.
+  .page {
+    margin: 0 -8px;
+    width: calc(100% + 16px);
+    padding: 4px 0 28px;
+    gap: 10px;
+
+    // The shared settings header adds its own 20px below on mobile.
+    > header:first-child {
+      margin-bottom: 0;
+    }
+  }
+
+  .page > header,
+  .tabsRow {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  // Upcoming entries are already faded; dashes look noisy on small screens.
+  .upcomingBlock .careBlock,
+  .upcomingBlock .eventBlock {
+    border-style: solid;
+  }
+
+  .header {
+    align-items: flex-start;
+
+    > div {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+  }
+
+  .addButton {
+    padding: 0 12px;
+  }
+
+  .legend,
+  .axis > li {
+    grid-template-columns: 22px minmax(0, 1fr) 22px;
+  }
+
+  // Two axes on phones: events on the left one, care on the right one; the
+  // blocks themselves make the sides clear, so no legend.
+  .legend {
+    display: none;
+  }
+
+  .axis::before {
+    top: var(--event-axis-start, 0px);
+    bottom: var(--event-axis-end, 0px);
+    left: 11px;
+    transform: none;
+  }
+
+  .axis::after {
+    position: absolute;
+    top: var(--care-axis-start, 0px);
+    right: 11px;
+    bottom: var(--care-axis-end, 0px);
+    width: 2px;
+    background: var(--tp-plan-line, #d4dde2);
+    content: '';
+  }
+
+  .careBlock,
+  .eventBlock {
+    grid-column: 2;
+  }
+
+  .eventRow::after {
+    left: 12px;
+  }
+
+  .careRow::after {
+    right: 12px;
+    left: auto;
+    transform: translate(50%, -50%);
+  }
+
+  .careRow::after,
+  .eventRow::after {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+  }
+
+  .careBlock,
+  .eventBlock {
+    min-height: 44px;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .blockText {
+    strong {
+      font-size: 0.76rem;
+    }
+
+    small {
+      font-size: 0.66rem;
+    }
+  }
+
+  .careAvatar {
+    width: 26px;
+    height: 26px;
+    font-size: 0.62rem;
+  }
+
+  .careWards {
+    margin-right: auto;
+  }
+
+  .wardAvatar {
+    width: 22px;
+    height: 22px;
+    font-size: 0.56rem;
+  }
+
+  .eventIcon {
+    width: 22px;
+    height: 22px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
+  .blockDays {
+    gap: 3px;
+    padding-left: 8px;
+
+    strong {
+      font-size: 1.25rem;
+    }
+
+    &.blockAmount strong {
+      font-size: 0.95rem;
+    }
+
+    small {
+      font-size: 0.64rem;
+    }
+  }
+}
+
+:global(.timepage) {
+  .header h1 {
+    color: var(--tp-text);
+  }
+
+  .stickyHeader,
+  .tabs,
+  .upcomingRow span,
+  .monthRow span {
+    background: var(--tp-bg);
+  }
+
+  .axis::before,
+  .monthRow span {
+    border-color: var(--tp-plan-line);
+  }
+
+  .axis::before {
+    background: var(--tp-plan-line);
+  }
+
+  .monthRow span {
+    color: var(--tp-muted);
+  }
+
+  .careRow::after,
+  .eventRow::after,
+  .yearRow span {
+    border-color: var(--tp-bg);
+  }
+
+  .yearRow span {
+    background: var(--tp-teal);
+  }
+
+  .eventBlock {
+    background: var(--tp-surface);
+    color: var(--tp-text);
+
+    small {
+      color: var(--tp-muted);
+    }
+  }
+}
+
+.leadShort {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .leadLong {
+    display: none;
+  }
+
+  .leadShort {
+    display: inline;
+  }
+}

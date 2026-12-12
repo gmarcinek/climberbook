@@ -152,7 +152,7 @@ values (
 
 Changelogi są w `db/changelog`. Nowe zmiany dopisuj jako kolejne pliki w `db/changelog/changes` i dołączaj je w `db/changelog/db.changelog-master.yaml`. Dla Azure można użyć tego samego mechanizmu; przy `POSTGRES_AUTH_MODE=entra` migracje uruchamiaj użytkownikiem migracyjnym/adminem albo przekaż token Entra jako hasło dla połączenia JDBC.
 
-Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) ma własny schemat `care`, tabelę `care.users` i rolę `care_app`. Jej migracje dopisuj w `db/care/db.changelog-care.yaml` (serwis `liquibase-care`, historia w `care.databasechangelog`), a w SQL-u zawsze kwalifikuj tabele schematem `care.`. Kod Opieki nie może importować kodu treningu i odwrotnie — pilnuje tego `tests/app-boundaries.test.mjs`.
+Opieka naprzemienna (razem z lobby, znajomymi i ścianą platformy) ma własny schemat `care`, tabelę `care.users` i rolę `care_app`. Jej migracje dopisuj w `care/db/db.changelog-care.yaml` (serwis `liquibase-care`, historia w `care.databasechangelog`), a w SQL-u zawsze kwalifikuj tabele schematem `care.`. Kod Opieki nie może importować kodu treningu i odwrotnie — pilnuje tego `tests/app-boundaries.test.mjs`.
 
 ## Główne moduły
 

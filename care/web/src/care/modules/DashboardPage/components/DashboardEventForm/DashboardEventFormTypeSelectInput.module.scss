@@ -1,0 +1,78 @@
+.typeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+
+  // Phones: four compact tiles per row.
+  @media (max-width: 767px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+
+    .typeTile {
+      min-height: 62px;
+      gap: 4px;
+      padding: 6px 2px;
+      font-size: 0.68rem;
+      overflow-wrap: anywhere;
+
+      svg {
+        width: 20px;
+        height: 20px;
+      }
+    }
+  }
+}
+
+.typeTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 78px;
+  border: 1px solid #dde4e9;
+  border-radius: 12px;
+  padding: 12px 8px;
+  background: #fff;
+  color: #4a5862;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+
+  svg {
+    flex: none;
+    color: var(--type-color, #7b8891);
+    transition: color 0.15s ease;
+  }
+
+  &:hover {
+    border-color: #b9c6cf;
+    background: #f6f9fa;
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: var(--theme-focus-ring, 0 0 0 3px rgba(45, 111, 141, 0.3));
+  }
+}
+
+.selected {
+  --selected-color: var(--type-color, #c0262d);
+  border-color: var(--selected-color);
+  background: color-mix(in srgb, var(--selected-color) 9%, #fff);
+  color: color-mix(in srgb, var(--selected-color) 75%, #1e1916);
+  box-shadow: 0 0 0 1px var(--selected-color) inset;
+
+  &:hover {
+    border-color: var(--selected-color);
+    background: color-mix(in srgb, var(--selected-color) 14%, #fff);
+  }
+}

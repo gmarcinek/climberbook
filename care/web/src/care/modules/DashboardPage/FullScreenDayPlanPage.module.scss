@@ -1,0 +1,314 @@
+// The app navbar (h-12) stays above the page, so the page fills the rest.
+.page {
+  display: flex;
+  height: calc(var(--app-viewport-height) - 48px);
+  min-height: 420px;
+  flex-direction: column;
+  padding: 16px;
+  background: #f3f6f8;
+}
+
+.topBar {
+  display: flex;
+  min-height: 38px;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 10px;
+}
+
+.tabs {
+  display: inline-flex;
+  gap: 4px;
+  border: 1px solid #dfe6eb;
+  border-radius: 10px;
+  padding: 3px;
+  background: #fff;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 12px;
+  background: transparent;
+  color: #4f5960;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: #f1f5f7;
+  }
+
+  &[aria-selected='true'] {
+    background: #2d5465;
+    color: #fff;
+  }
+}
+
+.lessonControls {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.headerActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.childPicker {
+  position: relative;
+  min-width: 0;
+}
+
+.childPickerTrigger {
+  display: inline-flex;
+  max-width: 100%;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dce3e7;
+  border-radius: 8px;
+  padding: 4px 10px 4px 6px;
+  background: #fff;
+  color: #33454d;
+  cursor: pointer;
+  font-size: 0.82rem;
+
+  strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  svg {
+    flex: none;
+    color: #788088;
+    transition: transform 150ms ease;
+  }
+
+  &[aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+
+  &:hover {
+    background: #f1f5f7;
+  }
+}
+
+.childPickerList {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 200px;
+  max-height: 60vh;
+  gap: 2px;
+  overflow-y: auto;
+  margin: 0;
+  border: 1px solid #dce3e7;
+  border-radius: 10px;
+  padding: 4px;
+  background: #fff;
+  box-shadow: 0 14px 34px rgba(35, 55, 65, 0.16);
+  list-style: none;
+
+  button {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 8px;
+    background: transparent;
+    color: #33454d;
+    cursor: pointer;
+    font-size: 0.84rem;
+    text-align: left;
+
+    &:hover {
+      background: #f1f5f7;
+    }
+
+    &[aria-selected='true'] {
+      background: #eaf3f6;
+    }
+
+    > svg {
+      margin-left: auto;
+      color: #2d6f8d;
+    }
+  }
+}
+
+.childInitial {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8f0f2;
+  color: #2d5465;
+  font-size: 0.72rem;
+  font-weight: 800;
+  overflow: hidden;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.childIdentity {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+
+  strong {
+    font-size: inherit;
+  }
+
+  small {
+    color: #788088;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+}
+
+.plan {
+  display: grid;
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid #dfe6eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 14px 40px rgba(35, 55, 65, 0.08);
+}
+
+@media (max-width: 767px) {
+  .page {
+    padding: 0;
+  }
+
+  .topBar {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 14px;
+  }
+
+  .plan {
+    border: 0;
+    border-radius: 0;
+  }
+
+  .tabs {
+    flex: none;
+  }
+
+  // Phones switch day / week / month / lesson plans from the main menu, so
+  // the tabs go; the bar stays only for the lesson plan's child picker.
+  .tabs,
+  .topBar:not(:has(.lessonControls)) {
+    display: none;
+  }
+
+  .lessonControls {
+    justify-content: space-between;
+  }
+
+  // The picker sits at the left edge on phones: open the list to the right.
+  .childPickerList {
+    right: auto;
+    left: 0;
+    max-width: calc(100vw - 28px);
+  }
+}
+
+@media (max-width: 520px) {
+  .tab {
+    padding: 6px 8px;
+  }
+}
+
+// Timepage: darker base around the dark plan, teal accents.
+:global(.timepage) {
+  .page {
+    background: var(--tp-bg);
+  }
+
+  .tabs {
+    border-color: #263032;
+    background: #161b1c;
+  }
+
+  .tab {
+    color: var(--tp-muted);
+  }
+
+  .tab:hover,
+  .childPickerTrigger:hover,
+  .childPickerList button:hover {
+    background: #20272a;
+  }
+
+  .tab[aria-selected='true'] {
+    background: var(--tp-teal);
+    color: #fff;
+  }
+
+  .childPickerTrigger,
+  .childPickerList {
+    border-color: #263032;
+    background: #161b1c;
+    color: var(--tp-text);
+  }
+
+  .childPickerList button {
+    color: var(--tp-text);
+
+    &[aria-selected='true'] {
+      background: #20272a;
+    }
+
+    > svg {
+      color: var(--tp-teal);
+    }
+  }
+
+  .childInitial {
+    background: #20272a;
+    color: var(--tp-teal);
+  }
+
+  .childIdentity small,
+  .childPickerTrigger svg {
+    color: var(--tp-muted);
+  }
+
+  .plan {
+    border-color: #263032;
+    background: #161b1c;
+    box-shadow: none;
+  }
+}

@@ -1,0 +1,406 @@
+[
+  {
+    "name": "consentGet",
+    "method": "GET",
+    "path": "/api/care/photos/consent"
+  },
+  {
+    "name": "consentWrongVersion",
+    "method": "POST",
+    "path": "/api/care/photos/consent",
+    "body": {
+      "termsVersion": "2025-01-01"
+    }
+  },
+  {
+    "name": "consentMissingVersion",
+    "method": "POST",
+    "path": "/api/care/photos/consent",
+    "body": {}
+  },
+  {
+    "name": "consentAccept",
+    "method": "POST",
+    "path": "/api/care/photos/consent",
+    "body": {
+      "termsVersion": "2026-11-26b"
+    }
+  },
+  {
+    "name": "consentAfter",
+    "method": "GET",
+    "path": "/api/care/photos/consent"
+  },
+  {
+    "name": "listAll",
+    "method": "GET",
+    "path": "/api/care/photos"
+  },
+  {
+    "name": "listConfirmedRange",
+    "method": "GET",
+    "path": "/api/care/photos?status=confirmed&start=2026-10-01&end=2026-11-30"
+  },
+  {
+    "name": "listGroup",
+    "method": "GET",
+    "path": "/api/care/photos?groupId=f5db6d7e131cf0192d136a7e06e79c15"
+  },
+  {
+    "name": "listIgnoredFilters",
+    "method": "GET",
+    "path": "/api/care/photos?status=bogus&start=2026-1-1&end=&groupId="
+  },
+  {
+    "name": "listImpossibleDay",
+    "method": "GET",
+    "path": "/api/care/photos?start=2026-02-31"
+  },
+  {
+    "name": "imageExisting",
+    "method": "GET",
+    "path": "/api/care/photos/921c4956-c177-4cd2-ad37-e233e0955fb0"
+  },
+  {
+    "name": "imageMissing",
+    "method": "GET",
+    "path": "/api/care/photos/00000000-0000-4000-8000-000000000000"
+  },
+  {
+    "name": "imageBadId",
+    "method": "GET",
+    "path": "/api/care/photos/not-a-uuid"
+  },
+  {
+    "name": "uploadNoFiles",
+    "method": "POST",
+    "path": "/api/care/photos",
+    "multipart": {
+      "fields": {
+        "groupId": "parity-group",
+        "files": "not a file"
+      }
+    }
+  },
+  {
+    "name": "uploadNotImage",
+    "method": "POST",
+    "path": "/api/care/photos",
+    "multipart": {
+      "files": [
+        {
+          "field": "files",
+          "path": "fixtures/not-an-image.jpg",
+          "type": "image/jpeg"
+        }
+      ]
+    }
+  },
+  {
+    "name": "uploadBadGroup",
+    "method": "POST",
+    "path": "/api/care/photos",
+    "multipart": {
+      "fields": {
+        "groupId": "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+      },
+      "files": [
+        {
+          "field": "files",
+          "path": "fixtures/photo-transparent.png",
+          "type": "image/png"
+        }
+      ]
+    }
+  },
+  {
+    "name": "upload",
+    "method": "POST",
+    "path": "/api/care/photos",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ],
+    "multipart": {
+      "fields": {
+        "groupId": "  parity-group  ",
+        "description": "  Zdj?cie z testu parytetu  ",
+        "takenDates": [
+          "2026-11-20",
+          "2026-11-19"
+        ],
+        "metadata": [
+          "{\"takenAt\": \"2026-11-20T09:15:00.000Z\", \"camera\": \"  ParityCam Synthetic 1  \", \"altitude\": 250.5, \"latitude\": \"50.06\", \"longitude\": 19.94, \"exif\": {\"FNumber\": 1.8, \"ISO\": 100, \"Software\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"bad key\": \"x\", \"Flash\": true, \"2\": \"num-key\", \"ExposureTime\": 0.01, \"FocalLength\": 4.0}}",
+          "{\"takenAt\": \"2099-01-01T00:00:00Z\", \"altitude\": 200000, \"camera\": 5, \"exif\": []}"
+        ]
+      },
+      "files": [
+        {
+          "field": "files",
+          "path": "fixtures/photo-rotated.jpg",
+          "type": "image/jpeg"
+        },
+        {
+          "field": "files",
+          "path": "fixtures/photo-transparent.png",
+          "type": "image/png"
+        }
+      ]
+    }
+  },
+  {
+    "name": "uploadProof",
+    "method": "POST",
+    "path": "/api/care/photos",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ],
+    "multipart": {
+      "fields": {
+        "proof": "1",
+        "takenDates": "2026-11-18",
+        "metadata": "{not json"
+      },
+      "files": [
+        {
+          "field": "files",
+          "path": "fixtures/photo-transparent.png",
+          "type": "image/png"
+        }
+      ]
+    }
+  },
+  {
+    "name": "imageUploadedNext",
+    "method": "GET",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "nextOnly": true
+  },
+  {
+    "name": "imageUploadedFastapi",
+    "method": "GET",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "fastapiOnly": true
+  },
+  {
+    "name": "listPending",
+    "method": "GET",
+    "path": "/api/care/photos?status=pending",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ]
+  },
+  {
+    "name": "listUploadedGroup",
+    "method": "GET",
+    "path": "/api/care/photos?groupId=parity-group",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ]
+  },
+  {
+    "name": "patchSingle",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "ignore": [
+      "photo.createdAt",
+      "photo.byteSize"
+    ],
+    "body": {
+      "description": " Nowy opis ",
+      "category": "WARD, CARE,WARD",
+      "takenDate": "2026-11-21",
+      "groupId": " parity-group-2 "
+    }
+  },
+  {
+    "name": "patchSingleOtherCategory",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "ignore": [
+      "photo.createdAt",
+      "photo.byteSize"
+    ],
+    "body": {
+      "category": [
+        "OTHER:Basen",
+        "PARTY",
+        "OTHER:Basen"
+      ],
+      "description": null
+    }
+  },
+  {
+    "name": "patchSingleClearCategory",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.1.id}}",
+    "ignore": [
+      "photo.createdAt",
+      "photo.byteSize"
+    ],
+    "body": {
+      "category": null,
+      "groupId": ""
+    }
+  },
+  {
+    "name": "patchBadStatus",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "status": "archived"
+    }
+  },
+  {
+    "name": "patchBadCategory",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "category": "WARD,NOPE"
+    }
+  },
+  {
+    "name": "patchTooManyCategories",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "category": "OTHER:a0,OTHER:a1,OTHER:a2,OTHER:a3,OTHER:a4,OTHER:a5,OTHER:a6,OTHER:a7,OTHER:a8,OTHER:a9,OTHER:a10,OTHER:a11,OTHER:a12"
+    }
+  },
+  {
+    "name": "patchBadDate",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "takenDate": "2026-1-1"
+    }
+  },
+  {
+    "name": "patchImpossibleDate",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "takenDate": "2026-02-31"
+    }
+  },
+  {
+    "name": "patchBadDescription",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "description": 5
+    }
+  },
+  {
+    "name": "patchBadGroup",
+    "method": "PATCH",
+    "path": "/api/care/photos/{{upload.photos.0.id}}",
+    "body": {
+      "groupId": 7
+    }
+  },
+  {
+    "name": "patchMissing",
+    "method": "PATCH",
+    "path": "/api/care/photos/00000000-0000-4000-8000-000000000000",
+    "body": {
+      "status": "confirmed"
+    }
+  },
+  {
+    "name": "patchBadId",
+    "method": "PATCH",
+    "path": "/api/care/photos/not-a-uuid",
+    "body": {
+      "status": "confirmed"
+    }
+  },
+  {
+    "name": "bulkNoIds",
+    "method": "PATCH",
+    "path": "/api/care/photos",
+    "body": {
+      "status": "confirmed"
+    }
+  },
+  {
+    "name": "bulkBadStatus",
+    "method": "PATCH",
+    "path": "/api/care/photos",
+    "body": {
+      "ids": [
+        "{{upload.photos.0.id}}"
+      ],
+      "status": "nope"
+    }
+  },
+  {
+    "name": "bulkConfirm",
+    "method": "PATCH",
+    "path": "/api/care/photos",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ],
+    "body": {
+      "ids": [
+        "{{upload.photos.0.id}}",
+        "{{upload.photos.1.id}}",
+        "junk",
+        5
+      ],
+      "status": "confirmed"
+    }
+  },
+  {
+    "name": "listPendingAfter",
+    "method": "GET",
+    "path": "/api/care/photos?status=pending"
+  },
+  {
+    "name": "listUploadedGroupAfter",
+    "method": "GET",
+    "path": "/api/care/photos?groupId=parity-group-2&status=confirmed",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ]
+  },
+  {
+    "name": "deleteUploaded",
+    "method": "DELETE",
+    "path": "/api/care/photos/{{upload.photos.1.id}}"
+  },
+  {
+    "name": "imageDeleted",
+    "method": "GET",
+    "path": "/api/care/photos/{{upload.photos.1.id}}"
+  },
+  {
+    "name": "deleteLinkedExisting",
+    "method": "DELETE",
+    "path": "/api/care/photos/205b04d4-3479-476a-8623-4aa4f8156f2c"
+  },
+  {
+    "name": "deleteMissing",
+    "method": "DELETE",
+    "path": "/api/care/photos/00000000-0000-4000-8000-000000000000"
+  },
+  {
+    "name": "deleteBadId",
+    "method": "DELETE",
+    "path": "/api/care/photos/not-a-uuid"
+  },
+  {
+    "name": "listAfter",
+    "method": "GET",
+    "path": "/api/care/photos?start=2026-10-01",
+    "ignore": [
+      "photos.*.createdAt",
+      "photos.*.byteSize"
+    ]
+  }
+]
