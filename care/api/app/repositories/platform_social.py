@@ -235,6 +235,57 @@ def list_platform_notifications(actor_id: str) -> list[dict[str, Any]]:
 
 def send_friend_request(actor_id: str, payload: Any) -> dict[str, Any]:
     recipient_id = _require_id(_as_input(payload).get("recipientId"), "recipientId")
+    return _send_friend_request(actor_id, recipient_id)
+
+
+_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def invite_by_email(actor_id: str, payload: Any) -> dict[str, Any]:
+    """Opens the app to an e-mail address and sends that account a friend request.
+
+    Entra sign-up is open (e-mail code or Google), but only e-mails in care.users may use the
+    app; the first sign-in with this e-mail links the Entra account (see resolve_entra_user).
+    """
+    email = _require_non_empty_string(_as_input(payload).get("email"), "email", 254).lower()
+    if not _EMAIL.fullmatch(email):
+        raise PlatformSocialError("Nieprawidłowy adres e-mail.", 400)
+
+    with transaction() as conn:
+        row = conn.execute(
+            "select id, email, display_name, entra_oid from care.users where lower(email) = %s",
+            [email],
+        ).fetchone()
+        created = row is None
+        if created:
+            row = conn.execute(
+                """
+                insert into care.users (id, email, display_name, invited_by, invited_at)
+                values (%s, %s, %s, %s, now())
+                returning id, email, display_name, entra_oid
+                """,
+                [str(uuid.uuid4()), email, name_from_email(email), actor_id],
+            ).fetchone()
+    user_id = str(row["id"])
+    if user_id == actor_id:
+        raise PlatformSocialError("Nie można zaprosić własnego konta.", 400)
+
+    relationship = None
+    try:
+        relationship = _send_friend_request(actor_id, user_id)
+    except PlatformSocialError as error:
+        if error.status != 409:
+            raise
+
+    return {
+        "status": "invited" if created else "existing",
+        "hasSignedIn": row["entra_oid"] is not None,
+        "user": {"id": user_id, "displayName": row["display_name"], "email": row["email"]},
+        "relationship": relationship,
+    }
+
+
+def _send_friend_request(actor_id: str, recipient_id: str) -> dict[str, Any]:
     if recipient_id == actor_id:
         raise PlatformSocialError("Nie można zaprosić własnego konta.", 400)
     if not query_one("select id from care.users where id = %s", [recipient_id]):

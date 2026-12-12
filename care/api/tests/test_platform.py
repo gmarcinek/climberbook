@@ -152,3 +152,64 @@ def test_wall_permissions_between_users(two_users):
         assert [c["author"]["id"] for c in mine["comments"]] == [friend_id]
 
         assert client.delete(f"/api/platform/wall/{post_id}", headers=owner).status_code == 204
+
+
+@needs_parity_db
+def test_invite_by_email_opens_the_app_and_sends_a_friend_request():
+    from app.auth import resolve_entra_user
+    from app.db import query, query_one
+
+    owner = query_one(
+        "select id::text as id, email from care.users order by created_at, id limit 1"
+    )
+    headers = {"X-Care-User-Id": owner["id"]}
+    email = f"Invitee-{uuid.uuid4().hex[:8]}@Example.com"
+    try:
+        with TestClient(app) as client:
+            invited = client.post(
+                "/api/platform/invitations", json={"email": f" {email} "}, headers=headers
+            )
+            assert invited.status_code == 201
+            body = invited.json()
+            assert body["status"] == "invited"
+            assert body["hasSignedIn"] is False
+            assert body["user"]["email"] == email.lower()
+            assert body["relationship"]["status"] == "pending"
+            user_id = body["user"]["id"]
+            row = query_one(
+                "select invited_by::text as by, invited_at from care.users where id = %s", [user_id]
+            )
+            assert row["by"] == owner["id"] and row["invited_at"] is not None
+
+            again = client.post(
+                "/api/platform/invitations", json={"email": email}, headers=headers
+            ).json()
+            assert again["status"] == "existing" and again["user"]["id"] == user_id
+            assert again["relationship"] is None
+
+            found = client.get(
+                "/api/alternating-care/entra-users", params={"q": "invitee-"}, headers=headers
+            ).json()["users"]
+            assert [user["id"] for user in found] == [user_id]
+
+            for bad in ({"email": "nope"}, {"email": owner["email"]}, {}):
+                assert (
+                    client.post("/api/platform/invitations", json=bad, headers=headers).status_code
+                    == 400
+                )
+
+        # The first Entra sign-in with the invited e-mail claims the account.
+        assert resolve_entra_user("oid-" + user_id, email.upper(), "Invitee") == user_id
+        assert resolve_entra_user("someone-else", "stranger@example.com", "X") is None
+    finally:
+        query(
+            "delete from care.platform_friendship_notifications where recipient_id in "
+            "(select id from care.users where lower(email) = %s)",
+            [email.lower()],
+        )
+        query(
+            "delete from care.platform_friendships where recipient_id in "
+            "(select id from care.users where lower(email) = %s)",
+            [email.lower()],
+        )
+        query("delete from care.users where lower(email) = %s", [email.lower()])

@@ -38,6 +38,11 @@ def send_friend_request(user_id: CurrentUser, payload: JsonBody = None):
     return {"relationship": social.send_friend_request(user_id, payload)}
 
 
+@router.post("/api/platform/invitations", status_code=201)
+def invite_by_email(user_id: CurrentUser, payload: JsonBody = None):
+    return social.invite_by_email(user_id, payload)
+
+
 @router.get("/api/platform/friends/notifications")
 def list_notifications(user_id: CurrentUser):
     return {"notifications": social.list_platform_notifications(user_id)}

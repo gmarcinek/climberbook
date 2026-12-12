@@ -78,11 +78,31 @@ unknown accounts are refused unless `CARE_ALLOW_SIGNUP=true`.
 | Image | `acrgmarcinek.azurecr.io/alternatingcare:<semver>`, pulled with the app's managed identity (`AcrPull`) |
 | Secrets | Key Vault `kv-alternatingcare` (RBAC): `care-session-secret`, `entra-care-client-secret` (expires 2028-12), referenced from app settings |
 | Database | `climberbook` flexible server, schema `care`; the app's managed identity logs in as Entra role `alternatingcare` (member of `care_app` only) |
-| Entra | tenant `climberbookid`, app registration `alternatingcare` (client id `3880d00f-06e9-42b5-8ee6-5ea7ff337932`), user flow `alternatingcare-signin` (e-mail OTP, no self-service sign-up) |
+| Entra | tenant `climberbookid`, app registration `alternatingcare` (client id `3880d00f-06e9-42b5-8ee6-5ea7ff337932`), user flow `alternatingcare-signin` (e-mail code; Google once configured; sign-up open) |
 | App roles | `alternatingCareUser`, `alternatingCareCognitiveServicesUser` (for upcoming AI features); assign in Enterprise applications → alternatingcare → Users and groups |
 
-New users: create the customer account in the tenant (or let them sign up through another flow), then
-add their e-mail to `care.users`; the first Entra sign-in links the account by e-mail and stores its `oid`.
+### Who can get in
+
+Anyone can create an Entra account in the user flow, but the app only lets in e-mails present in
+`care.users` (`CARE_ALLOW_SIGNUP=false`; others land on `/login?error=not-invited`). New people
+are invited in the app: **Ludzie → Zaproś opiekuna → Nie ma jeszcze konta?** (`POST
+/api/platform/invitations`) adds the e-mail to `care.users` (`invited_by`, `invited_at`) and sends a
+friend request; the inviter shares the login link. The first sign-in with that e-mail (code or
+Google) claims the account and stores its `oid`; later sign-ins match only by `oid`.
+
+### Google sign-in (one-time setup)
+
+1. Google Cloud Console → APIs & Services → Credentials → OAuth client (Web) → Authorized redirect URIs:
+   `https://login.microsoftonline.com`,
+   `https://login.microsoftonline.com/te/9c6c01db-8d47-43f9-9d0c-35c3b09cf3ca/oauth2/authresp`,
+   `https://login.microsoftonline.com/te/climberbookid.onmicrosoft.com/oauth2/authresp`,
+   `https://9c6c01db-8d47-43f9-9d0c-35c3b09cf3ca.ciamlogin.com/9c6c01db-8d47-43f9-9d0c-35c3b09cf3ca/federation/oidc/accounts.google.com`,
+   `https://9c6c01db-8d47-43f9-9d0c-35c3b09cf3ca.ciamlogin.com/climberbookid.onmicrosoft.com/federation/oidc/accounts.google.com`,
+   `https://climberbookid.ciamlogin.com/9c6c01db-8d47-43f9-9d0c-35c3b09cf3ca/federation/oauth2`,
+   `https://climberbookid.ciamlogin.com/climberbookid.onmicrosoft.com/federation/oauth2`.
+2. Entra admin center (tenant climberbookid) → External Identities → All identity providers →
+   Google → client id + secret.
+3. User flows → `alternatingcare-signin` → Identity providers → tick Google → Save.
 
 ### Deploy
 

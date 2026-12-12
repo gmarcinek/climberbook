@@ -12,3 +12,6 @@ databaseChangeLog:
   - include:
       file: changes/care-001-add-users-entra-oid.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/care-002-add-users-invitation.sql
+      relativeToChangelogFile: true

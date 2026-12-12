@@ -4,7 +4,7 @@ import styles from "./AuthPage.module.css";
 
 const errors: Record<string, string> = {
   "not-invited":
-    "To konto Microsoft nie ma dostępu do aplikacji. Poproś o zaproszenie.",
+    "Ten adres e-mail nie został jeszcze zaproszony do aplikacji. Poproś drugiego opiekuna o zaproszenie (Ludzie → Zaproś opiekuna) i zaloguj się tym samym adresem.",
 };
 
 export function LoginPage() {
@@ -20,10 +20,10 @@ export function LoginPage() {
         </p>
         <h1 style={{ margin: "8px 0 10px", fontSize: "1.8rem" }}>Zaloguj się</h1>
         <p style={{ margin: "0 0 24px", color: "#4e5954", lineHeight: 1.5 }}>
-          Zaloguj się kontem Microsoft, aby przejść do kalendarza opieki.
+          Zaloguj się kodem wysłanym na zaproszony adres e-mail albo kontem Google z tym adresem.
         </p>
         <a href={loginUrl(returnTo.startsWith("/") ? returnTo : "/")} style={buttonStyle}>
-          Zaloguj przez Microsoft
+          Zaloguj się
         </a>
         {error ? <p style={errorStyle}>{error}</p> : null}
       </section>

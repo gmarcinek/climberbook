@@ -32,7 +32,8 @@ type Props = {
 };
 
 // Invites a platform user (friend request), shares the care calendar with
-// accepted friends and turns them into caregivers; e-mail for everyone else.
+// accepted friends and turns them into caregivers; people without an account
+// are invited by e-mail (the app opens to that address + a friend request).
 export function InviteCaregiverDialog({ linkedUserIds, onAddCaregiver, onClose }: Props) {
   const { user, language } = useAppContext();
   const isEnglish = language === 'en';
@@ -41,8 +42,15 @@ export function InviteCaregiverDialog({ linkedUserIds, onAddCaregiver, onClose }
   const [results, setResults] = useState<PlatformUser[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [email, setEmail] = useState('');
-  const [isEmailMockShown, setIsEmailMockShown] = useState(false);
+  const [emailInvite, setEmailInvite] = useState<{
+    email: string;
+    status: 'invited' | 'existing';
+    hasSignedIn: boolean;
+  } | null>(null);
+  const [isInviting, setIsInviting] = useState(false);
+  const [isLinkCopied, setIsLinkCopied] = useState(false);
   const [error, setError] = useState('');
+  const loginUrl = `${window.location.origin}/login`;
 
   const loadRelationships = async () => {
     const data = await getJson<{ relationships: Relationship[] }>(
@@ -125,6 +133,40 @@ export function InviteCaregiverDialog({ linkedUserIds, onAddCaregiver, onClose }
       );
       setQuery('');
       await loadRelationships();
+    });
+
+  const inviteByEmail = () =>
+    run(async () => {
+      setIsInviting(true);
+      setIsLinkCopied(false);
+      try {
+        const data = await getJson<{
+          status: 'invited' | 'existing';
+          hasSignedIn: boolean;
+          user: PlatformUser;
+        }>(
+          await fetch('/api/platform/invitations', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email }),
+          })
+        );
+        setEmailInvite({
+          email: data.user.email ?? email.trim(),
+          status: data.status,
+          hasSignedIn: data.hasSignedIn,
+        });
+        setEmail('');
+        await loadRelationships();
+      } finally {
+        setIsInviting(false);
+      }
+    });
+
+  const copyLoginLink = () =>
+    run(async () => {
+      await navigator.clipboard.writeText(loginUrl);
+      setIsLinkCopied(true);
     });
 
   const patch = (relationshipId: string, body: Record<string, unknown>) =>
@@ -297,37 +339,53 @@ export function InviteCaregiverDialog({ linkedUserIds, onAddCaregiver, onClose }
           )}
 
           <section className={styles.inviteGroup}>
-            <h4>
-              {isEnglish ? 'Not on the platform yet?' : 'Nie ma jeszcze konta?'}{' '}
-              <span className={styles.inviteSoon}>{isEnglish ? 'soon' : 'wkrótce'}</span>
-            </h4>
-            {/* Entry point only: e-mail invites (registration link + auto friend request) aren't implemented yet. */}
-            <div className={styles.inviteEmail}>
+            <h4>{isEnglish ? 'Not on the platform yet?' : 'Nie ma jeszcze konta?'}</h4>
+            <p className={styles.inviteHint}>
+              {isEnglish
+                ? 'Invite by e-mail: the person signs in with a code sent to that address or with Google and lands in your friends.'
+                : 'Zaproś e-mailem: osoba zaloguje się kodem wysłanym na ten adres albo przez Google i od razu trafi do Twoich znajomych.'}
+            </p>
+            <form
+              className={styles.inviteEmail}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void inviteByEmail();
+              }}
+            >
               <input
                 type='email'
                 value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setIsEmailMockShown(false);
-                }}
+                onChange={(event) => setEmail(event.target.value)}
                 placeholder='adres@email.pl'
                 aria-label={isEnglish ? 'E-mail address' : 'Adres e-mail'}
               />
-              <button
-                type='button'
-                disabled={!email.includes('@')}
-                onClick={() => setIsEmailMockShown(true)}
-              >
+              <button type='submit' disabled={!email.includes('@') || isInviting}>
                 <Mail size={14} aria-hidden />
-                {isEnglish ? 'Send invitation' : 'Wyślij zaproszenie'}
+                {isEnglish ? 'Invite' : 'Zaproś'}
               </button>
-            </div>
-            {isEmailMockShown && (
-              <p className={styles.inviteHint} role='status'>
-                {isEnglish
-                  ? 'E-mail invitations are coming soon: the person will get a registration link and will be added to your friends automatically. Nothing was sent.'
-                  : 'Zaproszenia e-mailem będą wkrótce: osoba dostanie link rejestracyjny i od razu trafi do Twoich znajomych. Nic nie zostało wysłane.'}
-              </p>
+            </form>
+            {emailInvite && (
+              <div className={styles.inviteHint} role='status'>
+                <p>
+                  {emailInvite.hasSignedIn
+                    ? isEnglish
+                      ? `${emailInvite.email} already uses the app — a friend request was sent.`
+                      : `${emailInvite.email} korzysta już z aplikacji — wysłano zaproszenie do znajomych.`
+                    : isEnglish
+                      ? `${emailInvite.email} can now sign in. Send them this link (no e-mail is sent automatically):`
+                      : `${emailInvite.email} może się już zalogować. Wyślij tej osobie link (aplikacja nie wysyła maila sama):`}
+                </p>
+                {!emailInvite.hasSignedIn && (
+                  <div className={styles.inviteActions}>
+                    <code>{loginUrl}</code>
+                    <button type='button' className={styles.inviteGhost} onClick={() => void copyLoginLink()}>
+                      {isLinkCopied
+                        ? isEnglish ? 'Copied' : 'Skopiowano'
+                        : isEnglish ? 'Copy link' : 'Kopiuj link'}
+                    </button>
+                  </div>
+                )}
+              </div>
             )}
           </section>
 

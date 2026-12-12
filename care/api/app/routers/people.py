@@ -1,22 +1,17 @@
-"""Alternating-care people settings: avatars, caregivers, data reset and Entra user search."""
+"""Alternating-care people settings: avatars, caregivers, data reset and platform account search."""
 
-import asyncio
-import logging
 import re
 import uuid
 from typing import Annotated, Any
 
-import httpx
 from fastapi import APIRouter, Body
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
 
 from app.auth import CurrentUser
 from app.db import query, query_one, transaction
 from app.errors import CareError
+from app.repositories import platform_social as social
 
 router = APIRouter()
-logger = logging.getLogger(__name__)
 
 JsonBody = Annotated[Any, Body()]
 
@@ -234,92 +229,26 @@ def reset_care_data(user_id: CurrentUser):
     return {"ok": True}
 
 
-# --- Microsoft Entra user search -------------------------------------------------------------
-
-GRAPH_SCOPE = "https://graph.microsoft.com/.default"
-GRAPH_USERS_URL = "https://graph.microsoft.com/v1.0/users"
-GRAPH_TOKEN_TIMEOUT_SECONDS = 10
-_graph_credential = None
-
-
-def _graph_token_sync() -> str:
-    global _graph_credential
-    from azure.identity import DefaultAzureCredential
-
-    _graph_credential = _graph_credential or DefaultAzureCredential()
-    token = _graph_credential.get_token(GRAPH_SCOPE)
-    if not token or not token.token:
-        raise RuntimeError("Microsoft Graph did not return an access token.")
-    return token.token
-
-
-async def _graph_token() -> str:
-    return await asyncio.wait_for(run_in_threadpool(_graph_token_sync), GRAPH_TOKEN_TIMEOUT_SECONDS)
-
-
-def _graph_client() -> httpx.AsyncClient:
-    return httpx.AsyncClient(timeout=15)
-
-
-def _first_non_empty(*values: Any) -> str | None:
-    for value in values:
-        if isinstance(value, str) and value.strip():
-            return value.strip()
-    return None
+# --- platform account search -----------------------------------------------------------------
+# Caregivers link to care.users accounts (linkedUserId), so the picker searches them directly.
+# Accounts that do not exist yet are added by e-mail invitation (POST /api/platform/invitations).
 
 
 @router.get("/api/alternating-care/entra-users")
-async def search_entra_users(user_id: CurrentUser, q: str | None = None):
+def search_platform_accounts(user_id: CurrentUser, q: str | None = None):
     text = (q or "").strip()
     if len(text) < 2:
         return {"users": []}
-
-    try:
-        token = await _graph_token()
-        escaped = text.replace("\\", "\\\\").replace('"', '\\"')
-        search = f'"displayName:{escaped}" OR "mail:{escaped}" OR "userPrincipalName:{escaped}"'
-        async with _graph_client() as client:
-            response = await client.get(
-                GRAPH_USERS_URL,
-                params={
-                    "$search": search,
-                    "$select": "id,displayName,mail,userPrincipalName",
-                    "$top": "8",
-                },
-                headers={"authorization": f"Bearer {token}", "ConsistencyLevel": "eventual"},
-            )
-        if not response.is_success:
-            logger.error(
-                "Microsoft Graph user search failed (%s): %s", response.status_code, response.text
-            )
-            return JSONResponse(
-                {
-                    "error": "Wyszukiwanie kont Entra nie jest dostępne. "
-                    "Sprawdź uprawnienie Microsoft Graph User.Read.All."
-                },
-                status_code=503 if response.status_code == 403 else 502,
-            )
-        data = response.json()
-    except Exception:
-        logger.exception("Microsoft Entra user search is unavailable.")
-        return JSONResponse(
-            {"error": "Połączenie z Microsoft Entra nie jest skonfigurowane dla tej aplikacji."},
-            status_code=503,
-        )
-
-    users = data.get("value") if isinstance(data, dict) else None
+    users = social.list_platform_users(user_id, text)[:8]
     return {
         "users": [
             {
-                "id": user.get("id"),
-                "displayName": _first_non_empty(
-                    user.get("displayName"), user.get("mail"), user.get("userPrincipalName")
-                )
-                or "Użytkownik Entra",
-                "email": user.get("mail")
-                if user.get("mail") is not None
-                else user.get("userPrincipalName"),
+                "id": user["id"],
+                "displayName": (user["displayName"] or "").strip()
+                or social.name_from_email(user["email"])
+                or user["email"],
+                "email": user["email"],
             }
-            for user in users or []
+            for user in users
         ]
     }
